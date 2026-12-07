@@ -49,6 +49,8 @@ class _PlotAPI:
         return fig, fig.add_subplot(111)
     @staticmethod
     def get_cmap(name):
+        if hasattr(matplotlib, 'colormaps'):
+            return matplotlib.colormaps[name]
         from matplotlib import cm
         return cm.get_cmap(name)
     @staticmethod

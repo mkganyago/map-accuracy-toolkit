@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'qgis'))
 from map_accuracy_toolkit import engine as plugin
-from map_accuracy_toolkit.records import from_records, load_pairs, metric_rows
+from map_accuracy_toolkit.records import from_records, load_pairs, load_matrix, metric_rows
 from map_accuracy_toolkit.report import html_report
 spec=importlib.util.spec_from_file_location('web_engine',str(ROOT/'backend/engine.py'))
 web=importlib.util.module_from_spec(spec);sys.modules[spec.name]=web;spec.loader.exec_module(web)
@@ -42,6 +42,10 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(data['matrix'],[[1,1],[0,1]])
         for text in ['map_class,ref_class\nF,F,extra','map_class,ref_class\nF','map_class,ref_class,block_id\nF,F,one\nC,C,']:
             with self.assertRaises(ValueError):load_pairs(text)
+    def test_strict_matrix_import(self):
+        self.assertEqual(load_matrix(',F,C\nF,90,10\nC,5,95')['matrix'],[[90,10],[5,95]])
+        for text in [',F,C\nC,90,10\nF,5,95',',F,F\nF,1,1\nF,1,1',',F,C\nF,1.5,1\nC,1,1',',F,C\nF,1,1']:
+            with self.assertRaises(ValueError):load_matrix(text)
     def test_report_escaped(self):
         data=dict(names=['<script>alert(1)</script>','C'],matrix=[[9,1],[2,8]],weights=[1,1],design='srs',mode='accuracy',area=None,reps=0)
         result=plugin.compute(plugin.Data(**data));report=html_report(data,result,{})

@@ -55,6 +55,27 @@ def load_pairs(text):
             records.append(row)
     return from_records(records)
 
+def load_matrix(text):
+    lines = text.lstrip('\ufeff').splitlines()
+    if not lines:
+        raise ValueError('Empty matrix CSV.')
+    rows = [[cell.strip() for cell in row] for row in csv.reader(io.StringIO('\n'.join(lines)), delimiter='\t' if '\t' in lines[0] else ',') if any(cell.strip() for cell in row)]
+    if not rows:
+        raise ValueError('Empty matrix CSV.')
+    names = rows[0][1:]
+    if not 2 <= len(names) <= 100 or len(set(names)) != len(names) or any(not name for name in names):
+        raise ValueError('Use 2–100 unique, nonempty matrix class labels.')
+    if len(rows) != len(names)+1 or any(len(row) != len(names)+1 for row in rows[1:]):
+        raise ValueError('Expected a labelled square matrix: header, row labels and matching counts.')
+    if [row[0] for row in rows[1:]] != names:
+        raise ValueError('Matrix row and column names must match in the same order.')
+    matrix = [[float(value) for value in row[1:]] for row in rows[1:]]
+    if any(not math.isfinite(value) or value < 0 or value != int(value) for row in matrix for value in row):
+        raise ValueError('Matrix cells must be finite, nonnegative integer counts.')
+    if sum(map(sum,matrix)) <= 0 or sum(map(sum,matrix)) > 1e12:
+        raise ValueError('Use a nonempty matrix with at most 1e12 observations.')
+    return dict(names=names,matrix=matrix,weights=[0]*len(names),design='srs',area=None,mode='accuracy',reps=0)
+
 def metric_rows(result, names, selected=None):
     output = []
     allowed = None if selected is None else set(selected)

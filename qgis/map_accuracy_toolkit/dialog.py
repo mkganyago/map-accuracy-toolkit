@@ -16,7 +16,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialo
 from qgis.core import QgsApplication, QgsTask, QgsMapLayerProxyModel
 from qgis.gui import QgsMapLayerComboBox, QgsFieldComboBox
 from . import engine
-from .records import load_pairs, metric_rows, write_csv
+from .records import load_pairs, load_matrix, metric_rows, write_csv
 from .report import html_report
 from .layers import attribute_records, raster_records
 
@@ -275,8 +275,7 @@ class AccuracyDialog(QDialog):
         path,_ = QFileDialog.getOpenFileName(self,'Import labelled square matrix','','CSV (*.csv *.tsv *.txt)')
         if not path: return
         try:
-            result = engine.load(engine.Import(text=Path(path).read_text(encoding='utf-8-sig'),kind='matrix'))
-            data = dict(PRACTICE,names=result['names'],matrix=result['matrix'],weights=[0]*len(result['names']))
+            data = load_matrix(Path(path).read_text(encoding='utf-8-sig'))
             self.load_data(data,[],{'operation':'Matrix CSV','file':os.path.basename(path)})
         except Exception as error: self.error(error)
 
