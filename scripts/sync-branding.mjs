@@ -10,3 +10,5 @@ for(const directory of ['../frontend/public/branding/','../qgis/map_accuracy_too
 }
 writeFileSync(new URL('../frontend/public/favicon.svg',import.meta.url),icon);
 writeFileSync(new URL('../qgis/map_accuracy_toolkit/icon.svg',import.meta.url),icon);
+
+writeFileSync(new URL('../frontend/src/brandConfig.json',import.meta.url),JSON.stringify(brand,null,2)+'\n');
