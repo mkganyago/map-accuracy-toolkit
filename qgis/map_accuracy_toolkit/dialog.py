@@ -339,10 +339,12 @@ class AccuracyDialog(QDialog):
             return None if task.isCanceled() else result
         def done(exception,result=None):
             if self._disposed: return
+            was_cancelled = self._task is not None and self._task.isCanceled()
             self._task=None; self.run_button.setEnabled(True); self.cancel.setEnabled(False); self.tabs.setEnabled(True); self.progress.hide()
             for control in (self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(True)
             self.reps.setEnabled(self.mode.currentData() != 'change')
-            if exception is not None: self.error(exception)
+            if was_cancelled: self.status.setText('Task cancelled; no results applied.')
+            elif exception is not None: self.error(exception)
             elif result is None: self.status.setText('Task cancelled; no results applied.')
             else:
                 try: finished(result)

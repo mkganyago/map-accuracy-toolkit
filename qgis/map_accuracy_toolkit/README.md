@@ -24,6 +24,16 @@ python3 -m pip install --user numpy==1.19.5 scipy==1.5.4 matplotlib==3.3.4
 
 For newer Python environments, install compatible NumPy, SciPy and Matplotlib versions through that QGIS distribution's package manager or Python environment. The plugin never downloads or installs Python packages automatically. Restart QGIS after dependency changes. If your distribution manages these libraries itself, use its supported package-installation method instead of overwriting managed packages.
 
+## Native screenshots
+
+Captured during real QGIS 3.4.14 runtime tests:
+
+![Native data workspace](help/native-input.png)
+
+![Native metrics and information buttons](help/native-metrics.png)
+
+![Native figure preview](help/native-figures.png)
+
 ## Inputs and controls
 
 - **Manual matrix:** edit Class, Population weight and count cells. Add/remove classes or transpose an unweighted matrix. At least two classes are required. Removing a class excludes its row/column and resets weighting. No weighted merge is provided in this first plugin release.
