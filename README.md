@@ -1,4 +1,6 @@
-# Map Accuracy Toolkit 4.0
+# Map Accuracy Toolkit — Beta
+
+by SYNTHIA
 
 A warm terracotta, sand and cream research workspace for thematic map accuracy, land-cover change and sampling design.
 
