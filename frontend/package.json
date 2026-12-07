@@ -1,14 +1,14 @@
 {
   "name": "map-accuracy-toolkit",
   "private": true,
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
-    "predev": "node ../scripts/sync-engine.mjs",
-    "prebuild": "node ../scripts/sync-engine.mjs",
+    "predev": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs",
+    "prebuild": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs",
     "build:pages": "VITE_ENGINE=browser npm run build",
     "tutorial:screenshots": "node ../scripts/capture-tutorial.mjs"
   },

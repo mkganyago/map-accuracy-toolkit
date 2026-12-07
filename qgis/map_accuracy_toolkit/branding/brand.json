@@ -1,0 +1,14 @@
+{
+  "name": "Map Accuracy Toolkit",
+  "byline": "by SYNTHIA",
+  "release": "Beta",
+  "contact": "spatial-analytics@synthia.co.za",
+  "teal": "#00aaa5",
+  "tealDark": "#007b78",
+  "terracotta": "#a74627",
+  "logoFile": "map-accuracy-toolkit.png",
+  "logoWidth": 2172,
+  "logoHeight": 724,
+  "logoViewBox": [65, 190, 2050, 345],
+  "symbolViewBox": [65, 190, 475, 345]
+}

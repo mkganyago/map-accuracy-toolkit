@@ -1,10 +1,10 @@
 # Map Accuracy Toolkit for QGIS 3.4
 
-Native offline companion to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). Plugin version 0.1.0 is an experimental first release. Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
+Native offline companion to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). Rebranded **Beta 0.1.1 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
 
 ## Install
 
-1. Download `map_accuracy_toolkit-0.1.0.zip` from this project's `qgis/releases` directory. Do not unpack it.
+1. Download `map_accuracy_toolkit-0.1.1-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Select that ZIP and install. Enable **Map Accuracy Toolkit** if needed.
 4. Use **Plugins → Map Accuracy Toolkit → Map Accuracy Toolkit**, or the toolbar layers icon.

@@ -54,9 +54,9 @@ class CoreTests(unittest.TestCase):
     def test_legacy_syntax_and_zip(self):
         root=ROOT/'qgis/map_accuracy_toolkit'
         for file in root.rglob('*.py'):ast.parse(file.read_text(),feature_version=(3,6))
-        with zipfile.ZipFile(ROOT/'qgis/releases/map_accuracy_toolkit-0.1.0.zip') as archive:
+        with zipfile.ZipFile(ROOT/'qgis/releases/map_accuracy_toolkit-0.1.1-beta.zip') as archive:
             names=archive.namelist();self.assertTrue(all(name.startswith('map_accuracy_toolkit/') for name in names))
-            for required in ['metadata.txt','__init__.py','dialog.py','engine.py','README.md','LICENSE','help/index.html']:
+            for required in ['metadata.txt','__init__.py','dialog.py','engine.py','README.md','LICENSE','help/index.html','branding/brand.json','branding/map-accuracy-toolkit.png','branding.py']:
                 self.assertIn('map_accuracy_toolkit/'+required,names)
             self.assertFalse(any('__pycache__' in name for name in names))
 

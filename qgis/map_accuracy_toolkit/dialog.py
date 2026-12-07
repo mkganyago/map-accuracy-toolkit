@@ -19,6 +19,7 @@ from . import engine
 from .records import load_pairs, load_matrix, metric_rows, write_csv
 from .report import html_report
 from .layers import attribute_records, raster_records
+from .branding import BRAND, CONTACT, CONTACT_URL, RELEASE, VERSION
 
 ROOT = Path(__file__).resolve().parent
 USER_ROLE = Qt.UserRole
@@ -33,7 +34,7 @@ CHARTS = [('heatmap','Confusion / transition matrix'),('accuracy','Accuracy prof
     ('category_intensity','Class gain/loss or error intensity'),('component_intensity','Component intensity'),
     ('gainloss','Persistence, gains and losses'),('transition','Transition intensity'),
     ('gain_uniform','Observed vs uniform gain'),('loss_uniform','Observed vs uniform loss')]
-STYLE = '''QDialog{background:#f6f1e9;color:#35271f} QLabel{color:#4d3629} QTabWidget::pane{border:1px solid #ddcdbd;background:#fffdf9} QTabBar::tab{padding:9px 13px;background:#eee1d1;color:#6c5544} QTabBar::tab:selected{background:#a74627;color:white} QPushButton{padding:7px 11px;border:1px solid #d7bfaa;border-radius:5px;background:#fffaf3;color:#70452d} QPushButton:hover{background:#f0dfcc} QPushButton:disabled{color:#b9a391} QTableWidget,QListWidget,QTextBrowser,QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox{background:#fffdf9;color:#35271f;selection-background-color:#b85c36} QHeaderView::section{background:#eee0cf;padding:7px;border:0;color:#6b4b35} QProgressBar{border:1px solid #ddcdbd;background:#f8efdf} QProgressBar::chunk{background:#b85c36}'''
+STYLE = '''QDialog{background:#f6f1e9;color:#35271f} QLabel{color:#4d3629} QTabWidget::pane{border:1px solid #ddcdbd;background:#fffdf9} QTabBar::tab{padding:9px 13px;background:#eee1d1;color:#6c5544} QTabBar::tab:selected{background:#007b78;color:white} QPushButton{padding:7px 11px;border:1px solid #d7bfaa;border-radius:5px;background:#fffaf3;color:#70452d} QPushButton:hover{background:#e1f0e8} QPushButton:disabled{color:#b9a391} QTableWidget,QListWidget,QTextBrowser,QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox{background:#fffdf9;color:#35271f;selection-background-color:#007b78;selection-color:white} QHeaderView::section{background:#e2efe7;padding:7px;border:0;color:#1c5c54} QProgressBar{border:1px solid #ddcdbd;background:#f8efdf} QProgressBar::chunk{background:#00aaa5}'''
 
 def number(value):
     return '—' if value is None else '{:.6f}'.format(value)
@@ -47,8 +48,9 @@ class AccuracyDialog(QDialog):
     def __init__(self, iface):
         super().__init__(iface.mainWindow())
         self.iface = iface
-        self.setWindowTitle('Map Accuracy Toolkit — QGIS')
-        self.resize(1150,800)
+        self.setWindowTitle('Map Accuracy Toolkit — Beta by SYNTHIA (QGIS)')
+        self.setWindowIcon(QIcon(str(ROOT/'icon.svg')))
+        self.resize(1180,900)
         self.setStyleSheet(STYLE)
         self._loading = False
         self._disposed = False
@@ -61,8 +63,20 @@ class AccuracyDialog(QDialog):
         self.comparison = None
         self.help_data = json.loads((ROOT/'metric_help.json').read_text())
         layout = QVBoxLayout(self)
-        title = QLabel('<h2>Map Accuracy <span style="color:#a74627">Toolkit</span></h2><p>QGIS workspace · on-device calculations · map rows / reference columns</p>')
-        layout.addWidget(title)
+        header=QHBoxLayout()
+        self.brand_logo=QLabel(); self.brand_logo.setAccessibleName('Map Accuracy Toolkit by SYNTHIA')
+        pixmap=QPixmap(str(ROOT/'branding'/BRAND['logoFile']))
+        x,y,width,height=BRAND['logoViewBox']
+        self.brand_logo.setPixmap(pixmap.copy(x,y,width,height).scaled(520,88,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+        header.addWidget(self.brand_logo);header.addStretch()
+        brand_details=QVBoxLayout()
+        self.release_label=QLabel('<b style="color:#007b78">Beta</b> · QGIS plugin '+VERSION)
+        self.contact_label=QLabel('<a style="color:#007b78" href="'+CONTACT_URL+'">'+CONTACT+'</a>')
+        self.contact_label.setOpenExternalLinks(True);self.contact_label.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        brand_details.addWidget(self.release_label);brand_details.addWidget(self.contact_label)
+        header.addLayout(brand_details);layout.addLayout(header)
+        note=QLabel('QGIS workspace · on-device calculations · map rows / reference columns')
+        note.setStyleSheet('color:#007b78;border-bottom:2px solid #00aaa5;padding-bottom:8px;');layout.addWidget(note)
         settings = QGridLayout()
         self.mode = QComboBox()
         for label,key in [('Thematic map accuracy','accuracy'),('Change detection accuracy','validation'),('Temporal change analysis','change')]: self.mode.addItem(label,key)
@@ -196,7 +210,9 @@ class AccuracyDialog(QDialog):
         self.help_browser = QTextBrowser(); self.help_browser.setOpenExternalLinks(True); self.help_browser.setSource(QUrl.fromLocalFile(str(ROOT/'help/index.html'))); layout.addWidget(self.help_browser)
         row = QHBoxLayout(); self.button('Open offline guide in browser',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT/'help/index.html'))),row)
         self.button('Open illustrated web tutorial',lambda:QDesktopServices.openUrl(QUrl('https://mkganyago.github.io/map-accuracy-toolkit/#tutorial')),row)
-        layout.addLayout(row); self.tabs.addTab(page,'Tutorial && references')
+        layout.addLayout(row)
+        support=QLabel('Contact SYNTHIA: <a href="'+CONTACT_URL+'">'+CONTACT+'</a>');support.setOpenExternalLinks(True);layout.addWidget(support)
+        self.tabs.addTab(page,'Tutorial && references')
 
     def _vector_changed(self, layer):
         for field in (self.map_field,self.ref_field,self.model_field,self.block_field): field.setLayer(layer)
@@ -412,7 +428,7 @@ class AccuracyDialog(QDialog):
         formula=entry['formula']+('\nClass: '+entry['classFormula'] if entry.get('classFormula') else '')
         text='<h2>'+html.escape(name)+'</h2><p>'+html.escape(entry['description'])+'</p><pre>'+html.escape(formula)+'</pre><p>'+html.escape(entry['notes'])+'</p><h3>Symbols</h3><p>pᵢⱼ=nᵢⱼ/N (unweighted), or Wᵢnᵢⱼ/rᵢ (stratified). N is total observations; rᵢ is a row sample count; Wᵢ is mapped population share. Rᵢ and Cᵢ sum the joint proportions by row/column; Dᵢ=pᵢᵢ. OA is the diagonal sum. A is total area. qᵢ/eᵢ/sᵢ are class quantity/exchange/shift. Macro means omit undefined classes.</p>'
         if name.startswith('Model ') or name in ('model_a','model_b'): text+='<p>Model-comparison estimates are unweighted and use the imported paired records.</p>'
-        text+='<h3>References</h3><ul>'+''.join('<li><a href="'+html.escape(self.help_data['references'][key]['url'])+'">'+html.escape(self.help_data['references'][key]['title'])+'</a></li>' for key in entry['refs'])+'</ul><p><a href="'+QUrl.fromLocalFile(str(ROOT/'help/index.html')).toString()+'">Open the full offline guide, including interval and variance formulas</a></p>'
+        text+='<p>Map Accuracy Toolkit · by SYNTHIA · Beta · <a href="'+CONTACT_URL+'">'+CONTACT+'</a></p><h3>References</h3><ul>'+''.join('<li><a href="'+html.escape(self.help_data['references'][key]['url'])+'">'+html.escape(self.help_data['references'][key]['title'])+'</a></li>' for key in entry['refs'])+'</ul><p><a href="'+QUrl.fromLocalFile(str(ROOT/'help/index.html')).toString()+'">Open the full offline guide, including interval and variance formulas</a></p>'
         browser.setHtml(text); layout.addWidget(browser)
         close=QDialogButtonBox(QDialogButtonBox.Close); close.rejected.connect(dialog.reject); layout.addWidget(close); dialog.exec_()
 
@@ -499,7 +515,7 @@ class AccuracyDialog(QDialog):
             except Exception as error: self.error(error)
 
     def report_payload(self):
-        return {'plugin_version':'0.1.0','data':self.result_data,'units':self.units.text(),'provenance':self.provenance,'selected_metrics':self.selected_metrics(),'results':self.result}
+        return {'plugin_version':VERSION,'brand':BRAND['name'],'byline':BRAND['byline'],'release':RELEASE,'contact':CONTACT,'data':self.result_data,'units':self.units.text(),'provenance':self.provenance,'selected_metrics':self.selected_metrics(),'results':self.result}
 
     def export_json(self):
         if self.result is None: self.status.setText('Run analysis before exporting results.'); return

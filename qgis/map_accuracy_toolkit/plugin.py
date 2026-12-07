@@ -11,7 +11,7 @@ class MapAccuracyPlugin:
         self.action = None
 
     def initGui(self):
-        self.action = QAction(QIcon(os.path.join(os.path.dirname(__file__), 'icon.svg')), 'Map Accuracy Toolkit', self.iface.mainWindow())
+        self.action = QAction(QIcon(os.path.join(os.path.dirname(__file__), 'icon.svg')), 'Map Accuracy Toolkit — Beta by SYNTHIA', self.iface.mainWindow())
         self.action.triggered.connect(self.run)
         self.iface.addPluginToMenu('&Map Accuracy Toolkit', self.action)
         self.iface.addToolBarIcon(self.action)
@@ -32,7 +32,7 @@ class MapAccuracyPlugin:
             self.dialog.activateWindow()
         except ImportError as error:
             QMessageBox.critical(self.iface.mainWindow(), 'Map Accuracy Toolkit dependencies',
-                'A required Python library is missing from QGIS: {0}\n\nInstall NumPy >=1.17, SciPy >=1.3 and Matplotlib >=3.1 into the Python environment used by QGIS. Do not install into an unrelated system Python.\n\nSee the plugin README for QGIS 3.4/Python 3.6 instructions.'.format(error))
+                'A required Python library is missing from QGIS: {0}\n\nInstall NumPy >=1.17, SciPy >=1.3 and Matplotlib >=3.1 into the Python environment used by QGIS. Do not install into an unrelated system Python.\n\nSee the plugin README for QGIS 3.4/Python 3.6 instructions. Contact: spatial-analytics@synthia.co.za.'.format(error))
 
     def unload(self):
         if self.dialog is not None:

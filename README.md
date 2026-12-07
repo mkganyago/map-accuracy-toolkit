@@ -2,6 +2,8 @@
 
 by SYNTHIA
 
+Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za)
+
 A warm terracotta, sand and cream research workspace for thematic map accuracy, land-cover change and sampling design.
 
 **[Open Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/)**
@@ -72,10 +74,12 @@ Tutorial assets are in `frontend/public/tutorial/`. To regenerate screenshots af
 
 An offline **QGIS 3.4** companion is available as an installable ZIP:
 
-- [Download the plugin ZIP](https://github.com/mkganyago/map-accuracy-toolkit/raw/refs/heads/main/qgis/releases/map_accuracy_toolkit-0.1.0.zip)
+- [Download the plugin ZIP](https://github.com/mkganyago/map-accuracy-toolkit/raw/refs/heads/main/qgis/releases/map_accuracy_toolkit-latest.zip)
 - [Installation, dependencies and native workflow](qgis/map_accuracy_toolkit/README.md)
 - [Plugin source](qgis/map_accuracy_toolkit/) · [QGIS runtime checks](https://github.com/mkganyago/map-accuracy-toolkit/actions/workflows/qgis.yml)
 
 Install through **Plugins → Manage and Install Plugins → Install from ZIP** without unpacking. The native workspace supports editable count matrices, paired CSV files, QGIS layer fields, categorical raster sampling at reference points with CRS transformation and NoData audit, weighted estimates, metric information, figures, sample planning, paired comparison, offline help and session save/restore. Requires scientific libraries in QGIS's own Python environment; see the installation guide for Python 3.6-compatible versions. This first release is distributed here for manual installation and has not been submitted to the official QGIS plugin repository.
 
 Build with `python3 scripts/build_qgis_plugin.py`. The scientific engine and metric definitions are generated from the same sources used by the web app. Python 3.6 syntax, numerical parity, all 19 figure variants and ZIP structure are checked, with additional native tests in the official QGIS 3.4 image and a newer QGIS 3 runtime. Plugin code is GPL-3.0-or-later; the shared scientific source retains its original MIT notice.
+
+The web and native QGIS Beta editions share the approved logo, teal/terracotta identity and SYNTHIA contact address. The current rebranded plugin is `qgis/releases/map_accuracy_toolkit-0.1.1-beta.zip`; `map_accuracy_toolkit-latest.zip` is a stable download alias. Shared source branding assets are in `branding/`.

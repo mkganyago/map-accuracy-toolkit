@@ -115,23 +115,26 @@ def sync_help():
         formula = item['formula'] + ('\nClass: '+item['classFormula'] if item.get('classFormula') else '')
         refs = ''.join('<li><a href="{url}">{title}</a></li>'.format(**{k:html.escape(v) for k,v in bundle['references'][ref].items()}) for ref in item['refs'])
         metric_html.append('<h3 id="{id}">{name}</h3><p>{desc}</p><pre>{formula}</pre><p>{notes}</p><ul>{refs}</ul>'.format(id=html.escape(name),name=html.escape(name),desc=html.escape(item['description']),formula=html.escape(formula),notes=html.escape(item['notes']),refs=refs))
-    page = '''<!doctype html><html><head><meta charset="utf-8"><title>Map Accuracy Toolkit — QGIS guide</title><style>body{font:16px/1.7 system-ui,sans-serif;background:#fffaf2;color:#35271f;max-width:1000px;margin:40px auto;padding:0 24px}h1,h2,h3{color:#9f4426}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2e5d2;padding:16px;border-left:3px solid #b85c36}a{color:#a74627}img{width:100%;height:auto;border:1px solid #dccbb9}table{border-collapse:collapse}td,th{border:1px solid #dccbb9;padding:10px}section{margin:40px 0}small{color:#806c5c}</style></head><body>'''+intro+'<h2>Metric formulas and references</h2>'+''.join(metric_html)+'</body></html>'
+    page = '''<!doctype html><html><head><meta charset="utf-8"><title>Map Accuracy Toolkit — QGIS guide</title><style>body{font:16px/1.7 system-ui,sans-serif;background:#fffaf2;color:#35271f;max-width:1000px;margin:40px auto;padding:0 24px}h1,h2,h3{color:#007b78}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2e5d2;padding:16px;border-left:3px solid #b85c36}a{color:#007b78}img{width:100%;height:auto;border:1px solid #dccbb9}table{border-collapse:collapse}td,th{border:1px solid #dccbb9;padding:10px}section{margin:40px 0}small{color:#806c5c}</style></head><body>'''+intro+'<h2>Metric formulas and references</h2>'+''.join(metric_html)+'</body></html>'
     (target / 'index.html').write_text(page)
 
 def build():
+    subprocess.run(['node','scripts/sync-branding.mjs'],cwd=str(ROOT),check=True)
     sync_engine()
     sync_help()
     for file in PLUGIN.rglob('*.py'):
         ast.parse(file.read_text(), filename=str(file), feature_version=(3, 6))
     out = ROOT / 'qgis/releases'
     out.mkdir(exist_ok=True)
-    zip_path = out / 'map_accuracy_toolkit-0.1.0.zip'
+    zip_path = out / 'map_accuracy_toolkit-0.1.1-beta.zip'
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(PLUGIN.rglob('*')):
             if file.is_file() and '__pycache__' not in file.parts and file.suffix != '.pyc' and 'tests' not in file.relative_to(PLUGIN).parts:
                 archive.write(file, 'map_accuracy_toolkit/'+str(file.relative_to(PLUGIN)))
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     (out / (zip_path.name+'.sha256')).write_text(digest+'  '+zip_path.name+'\n')
+    shutil.copyfile(zip_path,out/'map_accuracy_toolkit-latest.zip')
+    (out/'map_accuracy_toolkit-latest.zip.sha256').write_text(digest+'  map_accuracy_toolkit-latest.zip\n')
     print(str(zip_path)+' ('+str(zip_path.stat().st_size)+' bytes)')
 if __name__ == '__main__':
     build()
