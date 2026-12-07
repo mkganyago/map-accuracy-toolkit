@@ -9,14 +9,16 @@
     "preview": "vite preview",
     "predev": "node ../scripts/sync-engine.mjs",
     "prebuild": "node ../scripts/sync-engine.mjs",
-    "build:pages": "VITE_ENGINE=browser npm run build"
+    "build:pages": "VITE_ENGINE=browser npm run build",
+    "tutorial:screenshots": "node ../scripts/capture-tutorial.mjs"
   },
   "dependencies": {
+    "lucide-react": "^0.468.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "lucide-react": "^0.468.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "playwright": "^1.65.2",
     "vite": "^6.0.0"
   }
 }
