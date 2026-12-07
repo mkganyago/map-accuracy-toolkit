@@ -56,7 +56,7 @@ try {
   await loadPractice();
   await navigate('Figures');
   // Capture two readable, complete plots rather than many small thumbnails.
-  for (const label of ['Accuracy confidence intervals','Mapped vs adjusted area','Overall disagreement sources','Category disagreement sources','Overall disagreement components','Category disagreement components','Category intensity','Component intensity']) {
+  for (const label of ['Mapped vs adjusted area','Overall disagreement sources','Category disagreement sources','Overall disagreement components','Category disagreement components','Category intensity','Component intensity']) {
     await page.getByLabel(label, { exact: true }).uncheck();
   }
   await page.getByRole('button', { name: 'Render selected figures', exact: true }).click();

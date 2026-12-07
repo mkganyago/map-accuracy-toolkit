@@ -26,7 +26,7 @@ class Data(BaseModel):
     required = ('names', 'matrix')
     defaults = dict(design='srs', weights=[], area=None, mode='accuracy', reps=0)
 class Plot(Data):
-    defaults = dict(Data.defaults, chart='heatmap', palette='YlOrBr', fmt='png', width=7, height=5, focus=0, font=10)
+    defaults = dict(Data.defaults, chart='heatmap', palette='YlOrBr', fmt='png', width=7, height=5, focus=0, font=10, show_intervals=True)
 class Import(BaseModel):
     required = ('text', 'kind')
 class Plan(BaseModel):
@@ -37,6 +37,7 @@ class Records(BaseModel):
     defaults = dict(reps=1000)
 '''
 PLOT_ADAPTER = '''
+from matplotlib import patheffects
 # Object-oriented Agg rendering does not change QGIS's global Matplotlib backend.
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -88,7 +89,7 @@ def sync_engine():
     start = source.index('class Data(BaseModel):', source.index('lock=threading.Lock()'))
     end = source.index('\ndef div(', start)
     source = source[:start] + source[end:]
-    source = source.replace("matplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nfrom scipy.stats import binomtest", PLOT_ADAPTER)
+    source = source.replace("matplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nfrom matplotlib import patheffects\nfrom scipy.stats import binomtest", PLOT_ADAPTER)
     # Matplotlib <3.5 supports tick positions/labels as separate calls.
     source = source.replace("ax.set_yticks(y,labels)", "ax.set_yticks(y);ax.set_yticklabels(labels)")
     source = source.replace("ax.set_yticks(y,names)", "ax.set_yticks(y);ax.set_yticklabels(names)")
@@ -126,7 +127,7 @@ def build():
         ast.parse(file.read_text(), filename=str(file), feature_version=(3, 6))
     out = ROOT / 'qgis/releases'
     out.mkdir(exist_ok=True)
-    zip_path = out / 'map_accuracy_toolkit-0.1.1-beta.zip'
+    zip_path = out / 'map_accuracy_toolkit-0.1.2-beta.zip'
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(PLUGIN.rglob('*')):
             if file.is_file() and '__pycache__' not in file.parts and file.suffix != '.pyc' and 'tests' not in file.relative_to(PLUGIN).parts:

@@ -18,12 +18,13 @@ import csv, io, math, threading
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib import patheffects
 from scipy.stats import binomtest
 lock=threading.Lock()
 class Data(BaseModel):
     names:list[str]; matrix:list[list[float]]; design:str='srs'; weights:list[float]=[]; area:float|None=None; mode:str='accuracy'; reps:int=0
 class Plot(Data):
-    chart:str='heatmap'; palette:str='tab10'; fmt:str='png'; width:float=7; height:float=5; focus:int=0; font:float=10
+    chart:str='heatmap'; palette:str='tab10'; fmt:str='png'; width:float=7; height:float=5; focus:int=0; font:float=10; show_intervals:bool=True
 class Import(BaseModel):
     text:str; kind:str
 class Plan(BaseModel):
@@ -138,6 +139,42 @@ def compare(d:Records):
     for _ in range(d.reps):
         idx=np.concatenate([groups[j] for j in rng.integers(len(groups),size=len(groups))]) if blocks else rng.integers(len(rs),size=len(rs));draw.append(a[idx].mean());delta.append(a[idx].mean()-b[idx].mean())
     out.update(method='Spatial block bootstrap' if blocks else 'Paired sample bootstrap',model_a_ci=np.percentile(draw,[2.5,97.5]),difference_ci=np.percentile(delta,[2.5,97.5]) if paired else None);return clean(out)
+def draw_accuracy_profile(d, ax, colors):
+    """Grouped estimates with optional exact CI endpoints at each bar's y position.
+
+    CI whiskers are centred on the interval midpoint, not forced to include the
+    estimate: a percentile interval need not contain the original F1 estimate.
+    """
+    if d.show_intervals:
+        result=compute(Data(**d.model_dump()))
+        cls=result['class_metrics']; intervals=result['class_ci']
+    else:
+        m,w=validate(d); cls=metrics(m,w,d.mode)[3]; intervals={}
+    y=np.arange(len(d.names)); h=.25
+    for j,key in enumerate(['User accuracy','Producer accuracy','F1']):
+        values=np.asarray(cls[key],dtype=float)*100
+        positions=y+(j-1)*h
+        label=key if d.width>=5 else ['UA','PA','F1'][j]
+        ax.barh(positions,values,height=h,label=label,color=colors[j%len(colors)])
+        if key not in intervals: continue
+        ci=np.asarray(intervals[key],dtype=float)*100
+        finite=np.isfinite(values)&np.isfinite(ci).all(axis=1)
+        if not finite.any(): continue
+        low,high=ci[finite,0],ci[finite,1]; midpoint=(low+high)/2
+        artist=ax.errorbar(midpoint,positions[finite],xerr=np.array([midpoint-low,high-midpoint]),fmt='none',ecolor='#35271f',elinewidth=1.2,capsize=3,capthick=1.2,zorder=4)
+        for line in list(artist[1])+list(artist[2]):
+            line.set_path_effects([patheffects.withStroke(linewidth=2.8,foreground='white')])
+    ax.set_yticks(y); ax.set_yticklabels(d.names); ax.invert_yaxis(); ax.set_xlim(0,100)
+    xlabel='Accuracy (%)'
+    if d.show_intervals:
+        if d.reps:
+            xlabel+='\n95% CI: UA/PA analytical; F1 bootstrap.' if d.width>=5 else '\n95% CI: UA/PA analytical;\nF1 bootstrap.'
+        else:
+            xlabel+='\n95% CI: UA/PA; F1 CI requires bootstrap.' if d.width>=5 else '\n95% CI: UA/PA.\nF1 CI requires bootstrap.'
+    ax.set_xlabel(xlabel)
+    ax.legend(loc='lower left',bbox_to_anchor=(0,1.02),ncol=3,frameon=False,fontsize=max(6,d.font-2))
+    ax.grid(axis='x',alpha=.2); ax.set_axisbelow(True)
+
 def plot(d:Plot):
     if d.fmt not in ['png','jpeg'] or not 3<=d.width<=16 or not 3<=d.height<=16 or not 6<=d.font<=24 or d.palette not in plt.colormaps():raise HTTPException(400,'Invalid plot settings.')
     m,w=validate(d);p,R,C,cl,g=metrics(m,w,d.mode);names=d.names;f=min(max(d.focus,0),len(names)-1);other=[i for i in range(len(names)) if i!=f];diag=p.diagonal();gain=C-diag;loss=R-diag;temporal=d.mode=='change';
@@ -159,7 +196,7 @@ def plot(d:Plot):
         elif key=='components':bars(['Overall'],[(k,[g[k]]) for k in ['Quantity','Exchange','Shift']],True)
         elif key=='category_components':bars(names,[(k,cl[k]) for k in ['Quantity','Exchange','Shift']],True)
         elif key=='component_intensity':bars(names,[(k,cl[k]) for k in ['Quantity intensity','Exchange intensity','Shift intensity']],True)
-        elif key=='accuracy':bars(names,[(k,cl[k]) for k in ['User accuracy','Producer accuracy','F1']])
+        elif key=='accuracy':draw_accuracy_profile(d,ax,colors)
         elif key=='area':bars(names,[('Mapped',R),('Adjusted',C)])
         elif key=='sources':bars(['Commission','Omission'],[(name,[loss[i],gain[i]]) for i,name in enumerate(names)],True)
         elif key=='category_sources':bars(names,[('Omission',gain),('Agreement',diag),('Commission',loss)],True)
@@ -174,4 +211,4 @@ def plot(d:Plot):
                 v=np.array(cl[k],float);ci=np.array(result['class_ci'][k],float);ax.errorbar(v*100,y+(j-.5)*.22,xerr=np.maximum(0,np.array([v-ci[:,0],ci[:,1]-v])*100),fmt='o',capsize=3,label=k,color=colors[j]);
             ax.set_yticks(y,names);ax.invert_yaxis();ax.set_xlim(0,100);ax.set_xlabel('Accuracy (%) · 95% CI');ax.legend(frameon=False);ax.grid(axis='x',alpha=.2)
         else:plt.close(fig);raise HTTPException(400,'Unknown figure')
-        ax.set_title(key.replace('_',' ').capitalize() + (f' · {names[f]}' if key in ['transition','gain_uniform','loss_uniform'] else ''),loc='left',weight='bold');buf=io.BytesIO();fig.savefig(buf,format=d.fmt,dpi=300,facecolor='white');plt.close(fig);return Response(buf.getvalue(),media_type='image/png' if d.fmt=='png' else 'image/jpeg',headers={'Content-Disposition':f'inline; filename="{key}_300dpi.{"jpg" if d.fmt=="jpeg" else "png"}"'})
+        ax.set_title(('Accuracy profile'+(' · 95% CI' if d.show_intervals else '') if key=='accuracy' else key.replace('_',' ').capitalize()) + (f' · {names[f]}' if key in ['transition','gain_uniform','loss_uniform'] else ''),loc='left',weight='bold',pad=32 if key=='accuracy' else 6);buf=io.BytesIO();fig.savefig(buf,format=d.fmt,dpi=300,facecolor='white');plt.close(fig);return Response(buf.getvalue(),media_type='image/png' if d.fmt=='png' else 'image/jpeg',headers={'Content-Disposition':f'inline; filename="{key}_300dpi.{"jpg" if d.fmt=="jpeg" else "png"}"'})

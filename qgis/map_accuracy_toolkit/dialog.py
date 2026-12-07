@@ -28,7 +28,7 @@ UNCHECKED = Qt.Unchecked
 PRACTICE = {'names':['Forest','Crop'],'matrix':[[90,10],[5,95]],'weights':[100,100],
             'design':'srs','area':None,'mode':'accuracy','reps':0}
 CHARTS = [('heatmap','Confusion / transition matrix'),('accuracy','Accuracy profile'),
-    ('intervals','Accuracy confidence intervals'),('area','Mapped vs adjusted proportions'),
+    ('area','Mapped vs adjusted proportions'),
     ('sources','Overall disagreement sources'),('category_sources','Class disagreement sources'),
     ('components','Overall quantity, exchange, shift'),('category_components','Class components'),
     ('category_intensity','Class gain/loss or error intensity'),('component_intensity','Component intensity'),
@@ -166,7 +166,13 @@ class AccuracyDialog(QDialog):
         self.focus = QComboBox()
         for index,(label,widget) in enumerate([('Figure',self.chart),('Palette',self.palette),('Width (in)',self.fig_width),('Height (in)',self.fig_height),('Font (pt)',self.fig_font),('Focus',self.focus)]):
             row,col=divmod(index,3);form.addWidget(QLabel(label),row,col*2);form.addWidget(widget,row,col*2+1)
-        layout.addLayout(form); controls = QHBoxLayout()
+        layout.addLayout(form)
+        self.show_intervals=QCheckBox('Show 95% confidence intervals on Accuracy profile');self.show_intervals.setChecked(True)
+        self.show_intervals.setToolTip('Analytical intervals for user/producer accuracy. F1 intervals require bootstrap replicates. Applies to preview and PNG/JPEG exports.')
+        self.show_intervals.toggled.connect(self.invalidate_profile_preview)
+        self.chart.currentIndexChanged.connect(lambda *args:self.show_intervals.setEnabled(self.chart.currentData()=='accuracy'))
+        self.show_intervals.setEnabled(self.chart.currentData()=='accuracy');layout.addWidget(self.show_intervals)
+        controls = QHBoxLayout()
         self.button('Generate preview',lambda:self.render_plot('png',False),controls)
         self.button('Export PNG · 300 dpi',lambda:self.render_plot('png',True),controls)
         self.button('Export JPEG · 300 dpi',lambda:self.render_plot('jpeg',True),controls)
@@ -432,17 +438,23 @@ class AccuracyDialog(QDialog):
         browser.setHtml(text); layout.addWidget(browser)
         close=QDialogButtonBox(QDialogButtonBox.Close); close.rejected.connect(dialog.reject); layout.addWidget(close); dialog.exec_()
 
+    def invalidate_profile_preview(self, *args):
+        if self.chart.currentData() != 'accuracy': return
+        self.plot_bytes=None;self._preview_pixmap=None
+        self.plot_preview.clear();self.plot_preview.setText('Interval setting changed — generate the Accuracy profile again.')
+
     def render_plot(self, fmt='png', save=False):
         if self.result is None: self.status.setText('Run analysis before generating a figure.'); return
         destination=None
         if save:
             destination,_=QFileDialog.getSaveFileName(self,'Export 300 dpi figure',self.chart.currentData()+('_300dpi.jpg' if fmt=='jpeg' else '_300dpi.png'),'JPEG (*.jpg)' if fmt=='jpeg' else 'PNG (*.png)')
             if not destination: return
-        payload=dict(self.result_data,chart=self.chart.currentData(),palette=self.palette.currentText(),fmt=fmt,width=self.fig_width.value(),height=self.fig_height.value(),font=self.fig_font.value(),focus=max(0,self.focus.currentIndex()))
+        payload=dict(self.result_data,chart=self.chart.currentData(),palette=self.palette.currentText(),fmt=fmt,width=self.fig_width.value(),height=self.fig_height.value(),font=self.fig_font.value(),focus=max(0,self.focus.currentIndex()),show_intervals=self.show_intervals.isChecked())
         def complete(blob):
             if destination:
                 Path(destination).write_bytes(blob); self.status.setText('Figure exported: '+destination)
             else:
+                if payload['chart']=='accuracy' and payload['show_intervals']!=self.show_intervals.isChecked(): return
                 self.plot_bytes=blob; pixmap=QPixmap(); pixmap.loadFromData(blob); self._preview_pixmap=pixmap; self.fit_plot(); self.status.setText('Figure preview ready; exports retain the full 300 dpi size.')
         self._submit('Rendering Matplotlib figure…',lambda:engine.plot(engine.Plot(**payload)).body,complete)
 
