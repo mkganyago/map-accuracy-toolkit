@@ -91,6 +91,25 @@ class QgisTests(unittest.TestCase):
             dialog.matrix.item(0,2).setText('99');self.assertEqual(dialog.records,[])
             self.assertEqual(warnings,[])
         dialog.dispose();dialog.close();iface.window.close()
+    def test_exports_sessions_planning_and_cancel(self):
+        iface=Iface();dialog=AccuracyDialog(iface)
+        from map_accuracy_toolkit.records import load_pairs
+        data,records=load_pairs((ROOT/'examples/paired_samples.csv').read_text())
+        dialog.load_data(data,records,{'operation':'Export test'});dialog.run_analysis();wait_task(dialog)
+        outputs=[('metrics.csv',dialog.export_metrics),('results.json',dialog.export_json),('report.html',dialog.export_html),('matrix.csv',dialog.export_matrix),('session.json',dialog.save_session)]
+        for name,operation in outputs:
+            path=os.path.join(self.temp.name,name)
+            with patch('map_accuracy_toolkit.dialog.QFileDialog.getSaveFileName',return_value=(path,'')):operation()
+            self.assertGreater(os.path.getsize(path),20)
+        dialog.load_data(dict(PRACTICE),[])
+        with patch('map_accuracy_toolkit.dialog.QFileDialog.getOpenFileName',return_value=(os.path.join(self.temp.name,'session.json'),'')):dialog.load_session()
+        self.assertEqual(len(dialog.records),8);self.assertEqual(dialog.collect()['matrix'],data['matrix'])
+        for i in range(dialog.plan_table.rowCount()):dialog.plan_table.item(i,1).setText('100')
+        dialog.run_plan();wait_task(dialog);self.assertIsNotNone(dialog.plan)
+        applied=[];dialog._submit('Cancel test',lambda:time.sleep(.15) or 1,applied.append)
+        self.assertFalse(dialog.mode.isEnabled());dialog.cancel_task();wait_task(dialog)
+        self.assertEqual(applied,[]);self.assertTrue(dialog.mode.isEnabled())
+        dialog.dispose();dialog.close();iface.window.close()
     def test_plugin_lifecycle(self):
         iface=Iface();plugin=MapAccuracyPlugin(iface);plugin.initGui();self.assertEqual(len(iface.actions),1)
         plugin.run();self.assertIsNotNone(plugin.dialog);plugin.unload();self.assertEqual(iface.actions,[]);iface.window.close()

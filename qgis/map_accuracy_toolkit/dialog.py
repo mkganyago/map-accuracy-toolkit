@@ -6,8 +6,8 @@ import io
 import json
 import os
 from pathlib import Path
-from qgis.PyQt.QtCore import Qt, QUrl
-from qgis.PyQt.QtGui import QDesktopServices, QPixmap
+from qgis.PyQt.QtCore import Qt, QUrl, QTimer
+from qgis.PyQt.QtGui import QDesktopServices, QPixmap, QIcon
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
     QDialogButtonBox, QDoubleSpinBox, QGridLayout, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
@@ -90,7 +90,9 @@ class AccuracyDialog(QDialog):
         self.load_data(copy.deepcopy(PRACTICE),[],{'operation':'Teaching example'})
 
     def button(self, text, handler, row):
-        widget = QPushButton(text); widget.clicked.connect(handler); row.addWidget(widget); return widget
+        widget = QPushButton(text.replace('ⓘ ','')); widget.clicked.connect(handler)
+        if text.startswith('ⓘ'): widget.setIcon(QIcon(str(ROOT/'info.svg')))
+        row.addWidget(widget); return widget
 
     def _input_tab(self):
         page = QWidget(); layout = QVBoxLayout(page)
@@ -124,7 +126,7 @@ class AccuracyDialog(QDialog):
         row.addStretch(); layout.addLayout(row)
         self.matrix = QTableWidget(); self.matrix.setSelectionBehavior(QAbstractItemView.SelectRows); self.matrix.setSelectionMode(QAbstractItemView.SingleSelection)
         self.matrix.itemChanged.connect(self._matrix_changed); layout.addWidget(self.matrix,1)
-        self.tabs.addTab(page,'Data & matrix')
+        self.tabs.addTab(page,'Data && matrix')
 
     def _metrics_tab(self):
         page = QWidget(); layout = QVBoxLayout(page); toolbar = QHBoxLayout()
@@ -134,9 +136,9 @@ class AccuracyDialog(QDialog):
         layout.addLayout(toolbar)
         split = QSplitter(); self.metric_list = QListWidget(); self.metric_list.setMinimumWidth(230)
         self.metric_list.itemChanged.connect(self.populate_results); self.metric_list.itemDoubleClicked.connect(lambda item:self.show_metric_help(item.text()))
-        self.results_table = QTableWidget(); self.results_table.setColumnCount(6); self.results_table.setHorizontalHeaderLabels(['ⓘ','Metric','Class','Estimate','CI lower','CI upper'])
-        split.addWidget(self.metric_list); split.addWidget(self.results_table); split.setStretchFactor(1,1); layout.addWidget(split)
-        self.warning_text = QLabel(''); self.warning_text.setWordWrap(True); layout.addWidget(self.warning_text)
+        self.results_table = QTableWidget(); self.results_table.setColumnCount(6); self.results_table.setHorizontalHeaderLabels(['Info','Metric','Class','Estimate','CI lower','CI upper'])
+        split.addWidget(self.metric_list); split.addWidget(self.results_table); split.setStretchFactor(1,1); layout.addWidget(split,1)
+        self.warning_text = QLabel(''); self.warning_text.setWordWrap(True); self.warning_text.setMaximumHeight(100); layout.addWidget(self.warning_text)
         self.tabs.addTab(page,'Metrics')
 
     def _figures_tab(self):
@@ -156,7 +158,8 @@ class AccuracyDialog(QDialog):
         self.button('Export JPEG · 300 dpi',lambda:self.render_plot('jpeg',True),controls)
         controls.addStretch(); layout.addLayout(controls)
         self.plot_preview = QLabel('Run analysis, then generate a figure.'); self.plot_preview.setAlignment(Qt.AlignCenter)
-        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(self.plot_preview); layout.addWidget(scroll,1)
+        self.plot_scroll = QScrollArea(); self.plot_scroll.setWidgetResizable(True); self.plot_scroll.setWidget(self.plot_preview); self.plot_preview.setMinimumSize(0,0); layout.addWidget(self.plot_scroll,1)
+        self._preview_pixmap = None
         note = QLabel('The heatmap shows row percentages. Area comparison plots show proportions; area units are available in the metrics table. Temporal intensities are per interval.'); note.setWordWrap(True); layout.addWidget(note)
         self.tabs.addTab(page,'Figures')
 
@@ -184,7 +187,7 @@ class AccuracyDialog(QDialog):
         page = QWidget(); layout = QVBoxLayout(page)
         note = QLabel('Import individual paired records with model_b, optionally block_id. Comparisons are unweighted. Complete blocks trigger whole-block bootstrap, while the exact McNemar test still assumes independent pairs. Matrix/class edits discard paired records.'); note.setWordWrap(True); layout.addWidget(note)
         row = QHBoxLayout(); self.button('Run paired / block analysis',self.run_compare,row); self.button('Export comparison CSV',self.export_comparison,row); row.addStretch(); layout.addLayout(row)
-        self.comparison_table = QTableWidget(); self.comparison_table.setColumnCount(3); self.comparison_table.setHorizontalHeaderLabels(['ⓘ','Statistic','Value']); layout.addWidget(self.comparison_table,1)
+        self.comparison_table = QTableWidget(); self.comparison_table.setColumnCount(3); self.comparison_table.setHorizontalHeaderLabels(['Info','Statistic','Value']); layout.addWidget(self.comparison_table,1)
         self.record_count = QLabel('No imported paired records.'); layout.addWidget(self.record_count)
         self.tabs.addTab(page,'Model comparison')
 
@@ -193,7 +196,7 @@ class AccuracyDialog(QDialog):
         self.help_browser = QTextBrowser(); self.help_browser.setOpenExternalLinks(True); self.help_browser.setSource(QUrl.fromLocalFile(str(ROOT/'help/index.html'))); layout.addWidget(self.help_browser)
         row = QHBoxLayout(); self.button('Open offline guide in browser',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT/'help/index.html'))),row)
         self.button('Open illustrated web tutorial',lambda:QDesktopServices.openUrl(QUrl('https://mkganyago.github.io/map-accuracy-toolkit/#tutorial')),row)
-        layout.addLayout(row); self.tabs.addTab(page,'Tutorial & references')
+        layout.addLayout(row); self.tabs.addTab(page,'Tutorial && references')
 
     def _vector_changed(self, layer):
         for field in (self.map_field,self.ref_field,self.model_field,self.block_field): field.setLayer(layer)
@@ -220,7 +223,7 @@ class AccuracyDialog(QDialog):
 
     def invalidate(self, *args):
         if self._loading: return
-        self.result = None; self.result_data = None; self.plot_bytes = None
+        self.result = None; self.result_data = None; self.plot_bytes = None; self._preview_pixmap = None
         self.metric_list.clear(); self.results_table.setRowCount(0); self.plot_preview.clear()
         self.comparison = None; self.comparison_table.setRowCount(0)
         self.status.setText('Changes pending — run analysis.')
@@ -367,7 +370,7 @@ class AccuracyDialog(QDialog):
         for name in dict.fromkeys(list(result['overall'])+list(result['class_metrics'])):
             item=QListWidgetItem(name); item.setFlags(item.flags() | Qt.ItemIsUserCheckable); item.setCheckState(CHECKED); item.setToolTip('Double-click for formula and reference'); self.metric_list.addItem(item)
         self.metric_list.blockSignals(False); self.populate_results()
-        self.warning_text.setText('\n'.join(result['warnings']))
+        self.warning_text.setText('\n'.join(result['warnings'])); self.warning_text.setVisible(bool(result['warnings']))
         headline=result['overall'].get('Overall accuracy',result['overall'].get('Persistence'))
         self.status.setText('Analysis ready · N={0} · {1}={2:.2f}%'.format(int(result['samples']),'Persistence' if data['mode']=='change' else 'OA',headline*100))
         self.focus.clear(); self.focus.addItems(data['names'])
@@ -381,7 +384,7 @@ class AccuracyDialog(QDialog):
         self.metric_list.blockSignals(False); self.populate_results()
 
     def info_button(self, metric):
-        button=QPushButton('ⓘ'); button.setMaximumWidth(35); button.setToolTip('How '+metric+' is calculated')
+        button=QPushButton(); button.setIcon(QIcon(str(ROOT/'info.svg'))); button.setFixedSize(28,26); button.setAccessibleName('How '+metric+' is calculated'); button.setToolTip('How '+metric+' is calculated')
         button.clicked.connect(lambda checked=False,key=metric:self.show_metric_help(key)); return button
 
     def populate_results(self, *args):
@@ -422,8 +425,17 @@ class AccuracyDialog(QDialog):
             if destination:
                 Path(destination).write_bytes(blob); self.status.setText('Figure exported: '+destination)
             else:
-                self.plot_bytes=blob; pixmap=QPixmap(); pixmap.loadFromData(blob); self.plot_preview.setPixmap(pixmap.scaled(1000,650,Qt.KeepAspectRatio,Qt.SmoothTransformation)); self.status.setText('Figure preview ready; exports retain the full 300 dpi size.')
+                self.plot_bytes=blob; pixmap=QPixmap(); pixmap.loadFromData(blob); self._preview_pixmap=pixmap; self.fit_plot(); self.status.setText('Figure preview ready; exports retain the full 300 dpi size.')
         self._submit('Rendering Matplotlib figure…',lambda:engine.plot(engine.Plot(**payload)).body,complete)
+
+    def fit_plot(self):
+        if self._disposed or self._preview_pixmap is None: return
+        viewport=self.plot_scroll.viewport().size()
+        self.plot_preview.setPixmap(self._preview_pixmap.scaled(max(100,viewport.width()-16),max(100,viewport.height()-16),Qt.KeepAspectRatio,Qt.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self,'_preview_pixmap'): QTimer.singleShot(0,self.fit_plot)
 
     def populate_plan(self):
         previous=self._loading; self._loading=True

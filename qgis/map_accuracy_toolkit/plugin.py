@@ -18,6 +18,12 @@ class MapAccuracyPlugin:
 
     def run(self):
         try:
+            import importlib, re
+            for name, minimum in [('numpy',(1,17)),('scipy',(1,3)),('matplotlib',(3,1))]:
+                module=importlib.import_module(name)
+                version=tuple(int(part) for part in re.findall(r'\d+',module.__version__)[:2])
+                if version < minimum:
+                    raise ImportError('{0} {1} is too old; need at least {2}.{3}'.format(name,module.__version__,minimum[0],minimum[1]))
             from .dialog import AccuracyDialog
             if self.dialog is None:
                 self.dialog = AccuracyDialog(self.iface)
