@@ -55,3 +55,7 @@ Rows are map labels, columns reference labels; in temporal mode they are T1 and 
 
 ## Developer tests
 From backend: install `requirements-dev.txt` in addition to `requirements.txt`, then run `python -m unittest -v test_main`. Run `npm ci` and `npm run build:pages` from `frontend` to check the hosted production build. The GitHub checks workflow runs the Python benchmark, import, sampling, comparison, HTTP and figure-export tests alongside this build.
+
+## Metric information
+
+Select the circled **i** beside a metric to open its calculation guide. Guides cover the overview, metric checklist and statistics tables, sample-planning results, and paired model-comparison outputs. They include formulas, symbol definitions, the weighted/unweighted matrix construction, confidence-interval methods, and linked methodological references. Matrix guides show the current row, column and diagonal proportions after an analysis has run. Quantity, exchange, shift and persistence distinguish overall from class-level definitions. Temporal guides identify interval fractions explicitly. The dialog supports keyboard navigation, Escape to close, and touch scrolling.
