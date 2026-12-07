@@ -52,7 +52,7 @@ jobs:
       - name: Test native layer imports and UI
         env:
           QT_QPA_PLATFORM: offscreen
-        run: /usr/bin/timeout 150s python3 -u qgis/tests/test_qgis.py
+        run: timeout 150s /usr/bin/python3 -u qgis/tests/test_qgis.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
