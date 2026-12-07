@@ -37,7 +37,7 @@ jobs:
             --entrypoint /bin/bash qgis/qgis:release-3_4 -c '
               python3 -m pip install --ignore-installed "pip<22" &&
               python3 -m pip install --ignore-installed numpy==1.19.5 scipy==1.5.4 matplotlib==3.3.4 &&
-              python3 qgis/tests/test_qgis.py'
+              timeout 150s python3 -u qgis/tests/test_qgis.py'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,7 +52,7 @@ jobs:
       - name: Test native layer imports and UI
         env:
           QT_QPA_PLATFORM: offscreen
-        run: /usr/bin/python3 qgis/tests/test_qgis.py
+        run: /usr/bin/timeout 150s python3 -u qgis/tests/test_qgis.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

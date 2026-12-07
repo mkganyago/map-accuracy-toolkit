@@ -43,6 +43,9 @@ def wait_task(dialog):
 
 class QgisTests(unittest.TestCase):
     def setUp(self):
+        self.ui_errors=[]
+        self.warning_patch=patch('map_accuracy_toolkit.dialog.QMessageBox.warning',side_effect=lambda *args:self.ui_errors.append(str(args)))
+        self.warning_patch.start()
         self.temp=tempfile.TemporaryDirectory();self.points=vector();QgsProject.instance().addMapLayer(self.points)
         path=os.path.join(self.temp.name,'classes.tif');driver=gdal.GetDriverByName('GTiff');ds=driver.Create(path,2,2,1,gdal.GDT_Int16)
         ds.SetGeoTransform((0,1,0,2,0,-1));crs=osr.SpatialReference();crs.ImportFromEPSG(4326);ds.SetProjection(crs.ExportToWkt())
@@ -50,6 +53,8 @@ class QgisTests(unittest.TestCase):
         self.raster=QgsRasterLayer(path,'Categorical raster');QgsProject.instance().addMapLayer(self.raster)
     def tearDown(self):
         QgsProject.instance().removeAllMapLayers();self.raster=None;self.points=None;self.temp.cleanup()
+        self.warning_patch.stop()
+        self.assertEqual(self.ui_errors,[])
     def test_attribute_pairs_and_selection(self):
         data,records,audit=attribute_records(self.points,'pred','ref',block_field='block')
         self.assertEqual(sum(map(sum,data['matrix'])),5);self.assertEqual(len(records),5);self.assertEqual(audit['skipped'],0)
@@ -98,14 +103,18 @@ class QgisTests(unittest.TestCase):
         dialog.load_data(data,records,{'operation':'Export test'});dialog.run_analysis();wait_task(dialog)
         outputs=[('metrics.csv',dialog.export_metrics),('results.json',dialog.export_json),('report.html',dialog.export_html),('matrix.csv',dialog.export_matrix),('session.json',dialog.save_session)]
         for name,operation in outputs:
+            print('Testing export:',name,flush=True)
             path=os.path.join(self.temp.name,name)
             with patch('map_accuracy_toolkit.dialog.QFileDialog.getSaveFileName',return_value=(path,'')):operation()
             self.assertGreater(os.path.getsize(path),20)
+        print('Testing session restoration',flush=True)
         dialog.load_data(dict(PRACTICE),[])
         with patch('map_accuracy_toolkit.dialog.QFileDialog.getOpenFileName',return_value=(os.path.join(self.temp.name,'session.json'),'')):dialog.load_session()
         self.assertEqual(len(dialog.records),8);self.assertEqual(dialog.collect()['matrix'],data['matrix'])
         for i in range(dialog.plan_table.rowCount()):dialog.plan_table.item(i,1).setText('100')
+        print('Testing planner task',flush=True)
         dialog.run_plan();wait_task(dialog);self.assertIsNotNone(dialog.plan)
+        print('Testing cancellation',flush=True)
         applied=[];dialog._submit('Cancel test',lambda:time.sleep(.15) or 1,applied.append)
         self.assertFalse(dialog.mode.isEnabled());dialog.cancel_task();wait_task(dialog)
         self.assertEqual(applied,[]);self.assertTrue(dialog.mode.isEnabled())
