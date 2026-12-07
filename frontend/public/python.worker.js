@@ -8,23 +8,25 @@ async function initialize() {
   const py = await loadPyodide({ indexURL: runtimeURL });
   status('Loading scientific libraries…');
   await py.loadPackage(['numpy', 'scipy', 'matplotlib', 'pydantic']);
-  const response = await fetch(new URL('python/engine.py', self.location.href));
-  if (!response.ok) throw new Error('Could not load the calculation engine. Reload to retry.');
-  py.FS.writeFile('/home/pyodide/engine.py', await response.text());
+  for (const module of ['engine', 'toc']) {
+    const response = await fetch(new URL(`python/${module}.py`, self.location.href));
+    if (!response.ok) throw new Error('Could not load the calculation engine. Reload to retry.');
+    py.FS.writeFile(`/home/pyodide/${module}.py`, await response.text());
+  }
   await py.runPythonAsync(`
 import os
 os.environ['MPLBACKEND'] = 'Agg'
 import json, base64
-import engine
+import engine, toc
 
 def dispatch(path, payload):
     models = {'compute': engine.Data, 'plot': engine.Plot, 'import': engine.Import,
-              'plan': engine.Plan, 'compare': engine.Records}
+              'plan': engine.Plan, 'compare': engine.Records, 'toc-inspect': toc.CSVInput, 'toc': toc.TOCInput, 'toc-plot': toc.TOCPlot}
     functions = {'compute': engine.compute, 'plot': engine.plot, 'import': engine.load,
-                 'plan': engine.plan, 'compare': engine.compare}
+                 'plan': engine.plan, 'compare': engine.compare, 'toc-inspect': toc.inspect_csv, 'toc': toc.compute_toc, 'toc-plot': toc.plot_toc}
     try:
         result = functions[path](models[path](**json.loads(payload)))
-        if path == 'plot':
+        if path in ('plot', 'toc-plot'):
             result = {'image': base64.b64encode(result.body).decode('ascii'), 'mime': result.media_type}
         return json.dumps({'result': result}, allow_nan=False)
     except Exception as exc:

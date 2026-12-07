@@ -1,5 +1,5 @@
 export const sections = [
-  ['start','Before you start'],['workspace','Find your way around'],['practice','Your first analysis'],['read-matrix','Read a matrix'],['metrics','Understand the metrics'],['weighted','Weighting and area'],['uncertainty','Read uncertainty'],['figures','Create and export figures'],['sampling','Plan a sample'],['comparison','Compare two models'],['temporal','Analyse temporal change'],['troubleshooting','Troubleshooting'],['report','Report your results'],
+  ['start','Before you start'],['workspace','Find your way around'],['practice','Your first analysis'],['read-matrix','Read a matrix'],['metrics','Understand the metrics'],['weighted','Weighting and area'],['uncertainty','Read uncertainty'],['figures','Create and export figures'],['sampling','Plan a sample'],['comparison','Compare two models'],['temporal','Analyse temporal change'],['troubleshooting','Troubleshooting'],['report','Report your results'],['toc','TOC curves'],
 ];
 export const metricGroups = [
   { title:'Accuracy and class performance', keys:['Validation / transition count','Overall accuracy','User accuracy','Producer accuracy','Commission error','Omission error','F1','IoU','Specificity','Macro F1','Balanced accuracy','Mean IoU','Kappa','MCC'] },

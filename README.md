@@ -85,3 +85,7 @@ Build with `python3 scripts/build_qgis_plugin.py`. The scientific engine and met
 The web and native QGIS Beta editions share the approved logo, teal/terracotta identity and SYNTHIA contact address. The current rebranded plugin is `qgis/releases/map_accuracy_toolkit-0.1.2-beta.zip`; `map_accuracy_toolkit-latest.zip` is a stable download alias. Shared source branding assets are in `branding/`.
 
 Accuracy profile includes an optional **Show 95% confidence intervals** checkbox in both editions. The plot overlays analytical user/producer intervals and bootstrap F1 intervals when bootstrap is enabled; undefined intervals are omitted. The former separate confidence-interval figure is no longer listed in the UI. The legacy `intervals` plot API remains available for older clients.
+
+### Online TOC curves (Beta)
+
+The **TOC curves** page compares continuous indices against binary reference observations, with equal or stratified expansion weights, tied-score grouping, uniform/strata baselines, AUC, a threshold slider and full contingency tables. Import CSV, compare up to six indices, and export 300 dpi PNG/JPEG, threshold CSV or full analysis JSON. [Method, worked example, validation and source AUC discrepancy](docs/TOC.md). The QGIS plugin has not been updated with TOC pending online review.

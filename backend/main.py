@@ -33,3 +33,16 @@ def comparison(d: Records):
 def render_plot(d: Plot):
     result = plot(d)
     return Response(result.body, media_type=result.media_type, headers=result.headers)
+
+# TOC is web-only until the online implementation has been reviewed.
+import toc
+@app.post('/api/toc-inspect')
+def inspect_toc(d: toc.CSVInput):
+    return toc.inspect_csv(d)
+@app.post('/api/toc')
+def calculate_toc(d: toc.TOCInput):
+    return toc.compute_toc(d)
+@app.post('/api/toc-plot')
+def render_toc(d: toc.TOCPlot):
+    result=toc.plot_toc(d)
+    return Response(result.body,media_type=result.media_type)
