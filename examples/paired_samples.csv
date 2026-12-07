@@ -1,0 +1,9 @@
+map_class,ref_class,model_b,block_id
+Forest,Forest,Forest,B01
+Forest,Crop,Crop,B01
+Crop,Crop,Crop,B02
+Urban,Urban,Forest,B02
+Forest,Forest,Forest,B03
+Crop,Forest,Forest,B03
+Urban,Urban,Urban,B04
+Crop,Crop,Forest,B04

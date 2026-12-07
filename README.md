@@ -1,2 +1,57 @@
-# map-accuracy-toolkit
-Interactive thematic map accuracy assessment and land-cover change analysis using React, Python and Matplotlib.
+# Map Accuracy Toolkit 4.0
+
+A warm terracotta, sand and cream research workspace for thematic map accuracy, land-cover change and sampling design.
+
+Hosted address (available after Pages is enabled): **[Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/)**
+
+The GitHub Pages edition runs the shared Python engine on your device with Pyodide in a web worker. NumPy, SciPy, Pydantic and Matplotlib perform the same calculations and 300 dpi exports as the local edition. No backend server or API key is required. The first visit downloads the Python runtime and scientific libraries from jsDelivr; allow time for the engine to initialise. Input records are processed in browser memory and are not uploaded. Refreshing clears the session. An internet connection is required to load the app, runtime and libraries; this is not an offline installation.
+
+The local edition uses React + Vite with a FastAPI adapter. Both editions import the same scientific implementation in `backend/engine.py`.
+
+## GitHub Pages deployment
+
+The `.github/workflows/pages.yml` workflow builds and deploys every push to `main`. In repository **Settings → Pages**, select **GitHub Actions** as the publishing source. Private repositories require a GitHub plan that supports Pages. Repository visibility is managed separately. On a supported private-repository plan, set the Actions repository variable `ENABLE_PRIVATE_PAGES=true` to enable the workflow; public repositories deploy automatically.
+
+To preview the hosted build locally:
+
+```sh
+cd frontend
+npm ci
+npm run build:pages
+npm run preview
+```
+
+`build:pages` sets `VITE_ENGINE=browser` (POSIX shell). On Windows PowerShell, use `$env:VITE_ENGINE="browser"; npm run build` instead. The build copies the shared engine using `scripts/sync-engine.mjs`; generated files are not committed. Relative asset paths support the repository subdirectory on Pages. The worker pins Pyodide 0.27.7 and its scientific package versions.
+
+## Run locally (Windows PowerShell)
+Install Python 3.11+ and Node.js 20.19+ or 22.12+.
+For a guided startup, double-click `start_windows.bat` after extracting the project. Alternatively, open two terminals in this extracted folder.
+
+Terminal 1:
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+Terminal 2:
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open http://127.0.0.1:5173 . Keep both terminals running. API documentation: http://127.0.0.1:8000/docs . On macOS/Linux replace `py` with `python3` and the venv executable with `.venv/bin/python`.
+
+## Use
+Choose analysis purpose, then Data & matrix: edit counts manually, upload a CSV of paired samples, or import a labeled matrix. The row/column labels must agree. Optional paired-sample columns: model_b, block_id. Enter mapped area/pixel counts for stratified analysis; total area is optional and outputs use the same units. Click Run analysis after editing. Select statistics on Metrics; choose figures independently on Figures, set palette, dimensions and font, preview or download PNG/JPEG at 300 dpi. Heatmaps use viridis when a categorical palette is selected. Sampling design accepts class weights and anticipated accuracies; comparison uses paired records, with optional block bootstrap.
+
+## Scientific scope
+Rows are map labels, columns reference labels; in temporal mode they are T1 and T2. Wilson intervals for unweighted OA/UA/PA, Olofsson-style normal intervals for stratified estimates, optional multinomial percentile bootstrap for additional metrics. No finite-population correction. Sample design estimates assume independent within-stratum samples. Quantity, exchange and shift based on area-proportion matrix; category components sum to twice overall components. Temporal gain/loss intensity is per interval (not annualised). Paired model comparison reports unweighted OA, Kappa, MCC, macro F1, balanced accuracy, mean IoU, quantity, exchange, shift, exact McNemar p and bootstrap intervals for OA and differences. Not a three-map or multi-interval intensity implementation. Undefined metrics are null. Class removal resets weighting and invalidates imported records; weighted merging requires equal expansion factors. No native shapefile import, session persistence, GeoJSON import, or portmanteau metrics in this release.
+
+## Sources
+- Pontius: https://wordpress.clarku.edu/rpontius/ (PontiusMatrix41 workbook and associated methods)
+- Olofsson et al. 2014: https://doi.org/10.1016/j.rse.2014.02.015
+- Notebook: https://github.com/carmengg/map_accuracy_assessment
+
+## Developer tests
+From backend: install `requirements-dev.txt` in addition to `requirements.txt`, then run `python -m unittest -v test_main`. Run `npm ci` and `npm run build:pages` from `frontend` to check the hosted production build. The GitHub checks workflow runs the Python benchmark, import, sampling, comparison, HTTP and figure-export tests alongside this build.

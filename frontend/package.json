@@ -1,0 +1,22 @@
+{
+  "name": "map-accuracy-toolkit",
+  "private": true,
+  "version": "4.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview",
+    "predev": "node ../scripts/sync-engine.mjs",
+    "prebuild": "node ../scripts/sync-engine.mjs",
+    "build:pages": "VITE_ENGINE=browser npm run build"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
