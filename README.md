@@ -89,3 +89,7 @@ Accuracy profile includes an optional **Show 95% confidence intervals** checkbox
 ### Online TOC curves (Beta)
 
 The **TOC curves** page compares continuous indices against binary reference observations, with equal or stratified expansion weights, tied-score grouping, uniform/strata baselines, AUC, a threshold slider and full contingency tables. Import CSV, compare up to six indices, and export 300 dpi PNG/JPEG, threshold CSV or full analysis JSON. [Method, worked example, validation and source AUC discrepancy](docs/TOC.md). The QGIS plugin has not been updated with TOC pending online review.
+
+TOC software credit: Zhen Liu, [PyTOC: A Python library for generating Total Operating Characteristic (TOC) Curves](https://github.com/lazygis/pytoc), MIT licence. The online toolkit independently implements the calculations and acknowledges PyTOC as the original Python package.
+
+The online Beta displays a [development disclaimer and limitation of liability](docs/DISCLAIMER.md), including mandatory independent validation of outputs and a reservation of rights and liabilities that applicable law does not permit to be excluded. The canonical notice is `frontend/src/disclaimer.json`; `npm run build:pages --prefix frontend` synchronises the documentation and downloadable text.

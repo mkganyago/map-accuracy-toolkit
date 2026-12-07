@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from engine import HTTPException, Response, lock, plt
 
 SOURCE='https://doi.org/10.3390/rs13193922'
+SOFTWARE_REFERENCE=dict(author='Zhen Liu',title='PyTOC: A Python library for generating Total Operating Characteristic (TOC) Curves.',url='https://github.com/lazygis/pytoc',licence='MIT',relationship='Original Python package; this toolkit uses an independent implementation, not a bundled PyTOC dependency.')
 class CSVInput(BaseModel):
     text: str
 class Curve(BaseModel):
@@ -150,7 +151,7 @@ def compute_toc(d):
     if d.design=='strat': baseline=curve_result(baseline_scores,reference,weights,'lower','Strata baseline',extent,abundance)
     warnings=['Point estimates only: TOC and AUC sampling confidence intervals are not implemented.','Straight segments join tied-score groups; an interpolated quantity-match star may not be an attainable threshold.']
     if d.design=='strat' and any(s['samples']<2 for s in strata): warnings.append('At least one stratum has only one observation; inspect the sampling design carefully.')
-    return dict(observations=n,design=d.design,extent=extent,abundance=abundance,prevalence=abundance/extent,strata=strata,curves=curves,strata_baseline=baseline,uniform_auc=.5,warnings=warnings,reference=SOURCE)
+    return dict(observations=n,design=d.design,extent=extent,abundance=abundance,prevalence=abundance/extent,strata=strata,curves=curves,strata_baseline=baseline,uniform_auc=.5,warnings=warnings,reference=SOURCE,software_reference=SOFTWARE_REFERENCE)
 
 def plot_toc(d):
     r=compute_toc(d);e=r['extent'];p=r['abundance'];scale=100/e if d.percent else 1
@@ -170,7 +171,7 @@ def plot_toc(d):
             pts=c['points'];xx=np.array([v['diagnosed'] for v in pts])*scale;yy=np.array([v['hits'] for v in pts])*scale
             ax.plot(xx,yy,style,color=color,lw=1.8,label='%s (AUC %.4f)'%(c['name'],c['auc']))
             if len(pts)<=100: ax.plot(xx,yy,'.',color=color,ms=3)
-            if d.stars: ax.plot(p*scale,c['quantity_match']['hits']*scale,'*',color='#b12932',ms=10)
+            if d.stars: ax.plot(p*scale,c['quantity_match']['hits']*scale,'*',color='#b12932',ms=10,clip_on=False)
             if d.labels:
                 for i in np.unique(np.linspace(1,len(pts)-1,min(8,len(pts)-1)).astype(int)):
                     ax.annotate(str(pts[i]['threshold']), (xx[i],yy[i]),xytext=(3,5),textcoords='offset points',fontsize=7,color=color)
@@ -180,9 +181,9 @@ def plot_toc(d):
         selected=pts[d.point];ax.plot(selected['diagnosed']*scale,selected['hits']*scale,'o',mfc='white',mec=colors[d.active],ms=7,zorder=6)
         ax.set_xlim(0,e*scale);ax.set_ylim(0,p*scale);ax.set_box_aspect(1)
         units='% of extent' if d.percent else d.units[:80]
-        ax.set_xlabel('Diagnosed presence = Hits + False alarms ('+units+')');ax.set_ylabel('Hits ('+units+')')
+        ax.set_xlabel('Diagnosed presence (Hits + False alarms)\n'+units,fontsize=9 if d.width<6 else 10);ax.set_ylabel('Hits ('+units+')')
         ax.set_title('Total Operating Characteristic',loc='left',weight='bold');ax.grid(alpha=.15);ax.set_axisbelow(True)
         ax.legend(loc='upper left',fontsize=8,framealpha=.9)
-        fig.supxlabel('Liu & Pontius (2021) · doi:10.3390/rs13193922\nPoint estimates; quantity-match stars can be interpolated.',fontsize=8)
+        fig.supxlabel('Liu & Pontius (2021) · doi:10.3390/rs13193922\nOriginal Python package: PyTOC · github.com/lazygis/pytoc\nPoint estimates; quantity-match stars can be interpolated.',fontsize=7.5)
         buf=io.BytesIO();fig.savefig(buf,format=d.fmt,dpi=300,facecolor='white');plt.close(fig)
         return Response(buf.getvalue(),media_type='image/png' if d.fmt=='png' else 'image/jpeg',headers={})

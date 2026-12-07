@@ -2,6 +2,12 @@
 
 The online Beta implements observation-level TOC following Liu, Z. & Pontius, R. G. Jr. (2021), *The Total Operating Characteristic from Stratified Random Sampling with an Application to Flood Mapping*, Remote Sensing 13, 3922. [Article and equations](https://doi.org/10.3390/rs13193922). The QGIS plugin is unchanged; its integration is deferred for online review.
 
+## Original Python package citation
+
+Liu, Z. **PyTOC: A Python library for generating Total Operating Characteristic (TOC) Curves.** GitHub, [lazygis/pytoc](https://github.com/lazygis/pytoc). MIT licence; original repository copyright © 2021 lazygis. Cite this original Python package alongside the Liu & Pontius (2021) methods article when describing the TOC software lineage.
+
+The online toolkit independently implements the calculations in `backend/toc.py`; it does not bundle or call PyTOC. This credit acknowledges the original Python package and does not imply author endorsement. TOC metric dialogs, the References page, tutorial, plot exports and result JSON include the package credit.
+
 ## Inputs and workflow
 
 Open **TOC curves** in the online navigation. Import/paste a CSV with a header and 2–50,000 observations (20 MB maximum), select a binary 0/1 reference column, and choose up to six numeric index columns. Missing or nonfinite selected values cause explicit row-specific errors; records are not silently filtered. Each score can diagnose presence from higher values (score ≥ threshold) or lower values (score ≤ threshold). Equal scores enter as one group, producing one point per distinct score plus the origin.

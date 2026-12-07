@@ -7,8 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
-    "predev": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs",
-    "prebuild": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs",
+    "predev": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs && node ../scripts/sync-disclaimer.mjs",
+    "prebuild": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs && node ../scripts/sync-disclaimer.mjs",
     "build:pages": "VITE_ENGINE=browser npm run build",
     "tutorial:screenshots": "node ../scripts/capture-tutorial.mjs"
   },
