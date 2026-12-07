@@ -1,0 +1,40 @@
+"""QGIS menu/toolbar entry; dependencies load only when the tool is opened."""
+import os
+from qgis.PyQt.QtCore import QUrl
+from qgis.PyQt.QtGui import QIcon, QDesktopServices
+from qgis.PyQt.QtWidgets import QAction, QMessageBox
+
+class MapAccuracyPlugin:
+    def __init__(self, iface):
+        self.iface = iface
+        self.dialog = None
+        self.action = None
+
+    def initGui(self):
+        self.action = QAction(QIcon(os.path.join(os.path.dirname(__file__), 'icon.svg')), 'Map Accuracy Toolkit', self.iface.mainWindow())
+        self.action.triggered.connect(self.run)
+        self.iface.addPluginToMenu('&Map Accuracy Toolkit', self.action)
+        self.iface.addToolBarIcon(self.action)
+
+    def run(self):
+        try:
+            from .dialog import AccuracyDialog
+            if self.dialog is None:
+                self.dialog = AccuracyDialog(self.iface)
+            self.dialog.show()
+            self.dialog.raise_()
+            self.dialog.activateWindow()
+        except ImportError as error:
+            QMessageBox.critical(self.iface.mainWindow(), 'Map Accuracy Toolkit dependencies',
+                'A required Python library is missing from QGIS: {0}\n\nInstall NumPy >=1.17, SciPy >=1.3 and Matplotlib >=3.1 into the Python environment used by QGIS. Do not install into an unrelated system Python.\n\nSee the plugin README for QGIS 3.4/Python 3.6 instructions.'.format(error))
+
+    def unload(self):
+        if self.dialog is not None:
+            self.dialog.dispose()
+            self.dialog.close()
+            self.dialog = None
+        if self.action is not None:
+            self.iface.removePluginMenu('&Map Accuracy Toolkit', self.action)
+            self.iface.removeToolBarIcon(self.action)
+            self.action.deleteLater()
+            self.action = None

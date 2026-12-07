@@ -1,0 +1,18 @@
+[general]
+name=Map Accuracy Toolkit
+qgisMinimumVersion=3.4
+qgisMaximumVersion=3.99
+description=Thematic map validation, weighted area estimates and temporal analysis with offline metric guides.
+about=Native offline companion to Map Accuracy Toolkit. Import matrices, paired CSV records or QGIS attributes; sample classified rasters at reference points; calculate accuracy, disagreement, intervals, sample allocation and paired comparisons; export 300 dpi figures and reports. Requires NumPy >=1.17, SciPy >=1.3 and Matplotlib >=3.1 in the QGIS Python environment.
+version=0.1.0
+author=Mahlatse Kganyago
+email=kganyagoml@gmail.com
+category=Raster
+tags=accuracy,validation,land cover,confusion matrix,change detection,sampling
+homepage=https://mkganyago.github.io/map-accuracy-toolkit/
+repository=https://github.com/mkganyago/map-accuracy-toolkit
+tracker=https://github.com/mkganyago/map-accuracy-toolkit/issues
+icon=icon.svg
+experimental=True
+deprecated=False
+hasProcessingProvider=False

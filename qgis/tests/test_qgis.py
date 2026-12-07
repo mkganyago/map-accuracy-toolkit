@@ -1,0 +1,107 @@
+"""Run with QGIS's Python (including 3.4's Python 3.6) and QT_QPA_PLATFORM=offscreen."""
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'qgis'))
+from qgis.core import (QgsApplication,Qgis,QgsVectorLayer,QgsFeature,QgsGeometry,QgsPointXY,QgsProject,QgsRasterLayer,QgsCoordinateReferenceSystem,QgsCoordinateTransform)
+from qgis.PyQt.QtWidgets import QMainWindow
+from osgeo import gdal,osr
+import numpy as np
+app=QgsApplication([],False);app.initQgis()
+from map_accuracy_toolkit.layers import attribute_records,raster_records
+from map_accuracy_toolkit import engine
+from map_accuracy_toolkit.dialog import AccuracyDialog,PRACTICE
+from map_accuracy_toolkit.plugin import MapAccuracyPlugin
+print('Real QGIS runtime:',Qgis.QGIS_VERSION,'Python:',sys.version)
+
+class Iface:
+    def __init__(self):self.window=QMainWindow();self.actions=[]
+    def mainWindow(self):return self.window
+    def addPluginToMenu(self,menu,action):self.actions.append(action)
+    def addToolBarIcon(self,action):pass
+    def removePluginMenu(self,menu,action):self.actions.remove(action)
+    def removeToolBarIcon(self,action):pass
+
+def vector():
+    layer=QgsVectorLayer('Point?crs=EPSG:4326&field=ref:string&field=pred:string&field=block:string','Reference observations','memory')
+    features=[]
+    for x,y,ref,pred,block in [(.5,1.5,'1','1','B1'),(1.5,1.5,'2','1','B1'),(.5,.5,'2','2','B2'),(1.5,.5,'1','1','B2'),(9,9,'1','1','B3')]:
+        feature=QgsFeature(layer.fields());feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x,y)));feature.setAttributes([ref,pred,block]);features.append(feature)
+    layer.dataProvider().addFeatures(features);layer.updateExtents();return layer
+
+def wait_task(dialog):
+    deadline=time.monotonic()+45
+    while dialog._task is not None and time.monotonic()<deadline:
+        app.processEvents();time.sleep(.02)
+    if dialog._task is not None:raise AssertionError('Background QGIS task timed out')
+
+class QgisTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.points=vector();QgsProject.instance().addMapLayer(self.points)
+        path=os.path.join(self.temp.name,'classes.tif');driver=gdal.GetDriverByName('GTiff');ds=driver.Create(path,2,2,1,gdal.GDT_Int16)
+        ds.SetGeoTransform((0,1,0,2,0,-1));crs=osr.SpatialReference();crs.ImportFromEPSG(4326);ds.SetProjection(crs.ExportToWkt())
+        ds.GetRasterBand(1).SetNoDataValue(-9999);ds.GetRasterBand(1).WriteArray(np.array([[1,2],[1,-9999]],dtype=np.int16));ds=None
+        self.raster=QgsRasterLayer(path,'Categorical raster');QgsProject.instance().addMapLayer(self.raster)
+    def tearDown(self):
+        QgsProject.instance().removeAllMapLayers();self.raster=None;self.points=None;self.temp.cleanup()
+    def test_attribute_pairs_and_selection(self):
+        data,records,audit=attribute_records(self.points,'pred','ref',block_field='block')
+        self.assertEqual(sum(map(sum,data['matrix'])),5);self.assertEqual(len(records),5);self.assertEqual(audit['skipped'],0)
+        ids=[f.id() for f in self.points.getFeatures()][:2];self.points.selectByIds(ids)
+        selected,records,audit=attribute_records(self.points,'pred','ref',selected=True)
+        self.assertEqual(sum(map(sum,selected['matrix'])),2);self.assertTrue(audit['selected_only'])
+    def test_raster_nodata_and_crs(self):
+        data,records,audit=raster_records(self.points,'ref',self.raster,block_field='block')
+        self.assertEqual(data['matrix'],[[1,1],[0,1]]);self.assertEqual(audit['used'],3);self.assertEqual(audit['skipped'],2)
+        mercator=QgsVectorLayer('Point?crs=EPSG:3857&field=ref:string','Reprojected reference','memory')
+        transform=QgsCoordinateTransform(self.points.crs(),mercator.crs(),QgsProject.instance());features=[]
+        for original in self.points.getFeatures():
+            feature=QgsFeature(mercator.fields());geometry=QgsGeometry(original.geometry());geometry.transform(transform);feature.setGeometry(geometry);feature.setAttributes([original['ref']]);features.append(feature)
+        mercator.dataProvider().addFeatures(features);mercator.updateExtents()
+        other,_,audit2=raster_records(mercator,'ref',self.raster)
+        self.assertEqual(other['matrix'],data['matrix']);self.assertIn('3857',audit2['crs_transform'])
+        self.assertEqual(self.points.featureCount(),5)
+    def test_native_workspace_and_tasks(self):
+        iface=Iface();dialog=AccuracyDialog(iface);dialog.show();app.processEvents()
+        warnings=[]
+        with patch('map_accuracy_toolkit.dialog.QMessageBox.warning',side_effect=lambda *args:warnings.append(str(args))):
+            dialog.run_analysis();wait_task(dialog)
+            self.assertAlmostEqual(dialog.result['overall']['Overall accuracy'],.925)
+            self.assertEqual(dialog.tabs.count(),6);self.assertGreater(dialog.results_table.rowCount(),10)
+            dialog.tabs.setCurrentIndex(1);app.processEvents()
+            folder=ROOT/'qgis/test-artifacts';folder.mkdir(exist_ok=True)
+            dialog.grab().save(str(folder/'qgis-metrics.png'))
+            dialog.tabs.setCurrentIndex(0);dialog.grab().save(str(folder/'qgis-input.png'))
+            dialog.tabs.setCurrentIndex(2);dialog.render_plot('png',False);wait_task(dialog)
+            self.assertTrue(dialog.plot_bytes.startswith(b'\x89PNG'));dialog.grab().save(str(folder/'qgis-figures.png'))
+            dialog.load_data(dict(PRACTICE,weights=[8000,2000],design='strat',area=10000),[],{'operation':'test'})
+            dialog.run_analysis();wait_task(dialog);self.assertAlmostEqual(dialog.result['class_metrics']['Adjusted area'][0],7300)
+            from map_accuracy_toolkit.records import load_pairs
+            data,records=load_pairs((ROOT/'examples/paired_samples.csv').read_text());dialog.load_data(data,records)
+            dialog.run_compare();wait_task(dialog);self.assertEqual(dialog.comparison['difference'],0)
+            self.assertEqual(dialog.comparison['method'],'Spatial block bootstrap')
+            # Changing only population weights keeps pairing; count edits discard it.
+            dialog.matrix.item(0,1).setText('100');self.assertEqual(len(dialog.records),8)
+            dialog.matrix.item(0,2).setText('99');self.assertEqual(dialog.records,[])
+            self.assertEqual(warnings,[])
+        dialog.dispose();dialog.close();iface.window.close()
+    def test_plugin_lifecycle(self):
+        iface=Iface();plugin=MapAccuracyPlugin(iface);plugin.initGui();self.assertEqual(len(iface.actions),1)
+        plugin.run();self.assertIsNotNone(plugin.dialog);plugin.unload();self.assertEqual(iface.actions,[]);iface.window.close()
+    def test_all_figures_legacy_matplotlib(self):
+        for mode,keys in [('accuracy',['heatmap','accuracy','intervals','area','sources','category_sources','components','category_components','category_intensity','component_intensity']),('change',['heatmap','gainloss','components','category_components','category_intensity','component_intensity','transition','gain_uniform','loss_uniform'])]:
+            for key in keys:
+                output=engine.plot(engine.Plot(**dict(PRACTICE,mode=mode,chart=key,width=3,height=3)))
+                self.assertTrue(output.body.startswith(b'\x89PNG'))
+
+if __name__=='__main__':
+    suite=unittest.defaultTestLoader.loadTestsFromTestCase(QgisTests)
+    result=unittest.TextTestRunner(verbosity=2).run(suite)
+    app.exitQgis()
+    sys.exit(0 if result.wasSuccessful() else 1)

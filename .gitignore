@@ -8,3 +8,5 @@ frontend/public/python/
 .env
 .env.*
 !.env.example
+
+qgis/test-artifacts/

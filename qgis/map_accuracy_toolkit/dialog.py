@@ -1,0 +1,537 @@
+"""Native Qt workspace. QGIS 3.4/Python 3.6 compatible; GPL-3.0-or-later."""
+import copy
+import csv
+import html
+import io
+import json
+import os
+from pathlib import Path
+from qgis.PyQt.QtCore import Qt, QUrl
+from qgis.PyQt.QtGui import QDesktopServices, QPixmap
+from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
+    QDialogButtonBox, QDoubleSpinBox, QGridLayout, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
+    QSpinBox, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QTextBrowser,
+    QVBoxLayout, QWidget, QProgressBar, QProgressDialog, QApplication, QInputDialog)
+from qgis.core import QgsApplication, QgsTask, QgsMapLayerProxyModel
+from qgis.gui import QgsMapLayerComboBox, QgsFieldComboBox
+from . import engine
+from .records import load_pairs, metric_rows, write_csv
+from .report import html_report
+from .layers import attribute_records, raster_records
+
+ROOT = Path(__file__).resolve().parent
+USER_ROLE = Qt.UserRole
+CHECKED = Qt.Checked
+UNCHECKED = Qt.Unchecked
+PRACTICE = {'names':['Forest','Crop'],'matrix':[[90,10],[5,95]],'weights':[100,100],
+            'design':'srs','area':None,'mode':'accuracy','reps':0}
+CHARTS = [('heatmap','Confusion / transition matrix'),('accuracy','Accuracy profile'),
+    ('intervals','Accuracy confidence intervals'),('area','Mapped vs adjusted proportions'),
+    ('sources','Overall disagreement sources'),('category_sources','Class disagreement sources'),
+    ('components','Overall quantity, exchange, shift'),('category_components','Class components'),
+    ('category_intensity','Class gain/loss or error intensity'),('component_intensity','Component intensity'),
+    ('gainloss','Persistence, gains and losses'),('transition','Transition intensity'),
+    ('gain_uniform','Observed vs uniform gain'),('loss_uniform','Observed vs uniform loss')]
+STYLE = '''QDialog{background:#f6f1e9;color:#35271f} QLabel{color:#4d3629} QTabWidget::pane{border:1px solid #ddcdbd;background:#fffdf9} QTabBar::tab{padding:9px 13px;background:#eee1d1;color:#6c5544} QTabBar::tab:selected{background:#a74627;color:white} QPushButton{padding:7px 11px;border:1px solid #d7bfaa;border-radius:5px;background:#fffaf3;color:#70452d} QPushButton:hover{background:#f0dfcc} QPushButton:disabled{color:#b9a391} QTableWidget,QListWidget,QTextBrowser,QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox{background:#fffdf9;color:#35271f;selection-background-color:#b85c36} QHeaderView::section{background:#eee0cf;padding:7px;border:0;color:#6b4b35} QProgressBar{border:1px solid #ddcdbd;background:#f8efdf} QProgressBar::chunk{background:#b85c36}'''
+
+def number(value):
+    return '—' if value is None else '{:.6f}'.format(value)
+
+def readonly(value):
+    item = QTableWidgetItem(str(value))
+    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+    return item
+
+class AccuracyDialog(QDialog):
+    def __init__(self, iface):
+        super().__init__(iface.mainWindow())
+        self.iface = iface
+        self.setWindowTitle('Map Accuracy Toolkit — QGIS')
+        self.resize(1150,800)
+        self.setStyleSheet(STYLE)
+        self._loading = False
+        self._disposed = False
+        self._task = None
+        self.result = None
+        self.result_data = None
+        self.records = []
+        self.provenance = {'operation':'Teaching example'}
+        self.plot_bytes = None
+        self.comparison = None
+        self.help_data = json.loads((ROOT/'metric_help.json').read_text())
+        layout = QVBoxLayout(self)
+        title = QLabel('<h2>Map Accuracy <span style="color:#a74627">Toolkit</span></h2><p>QGIS workspace · on-device calculations · map rows / reference columns</p>')
+        layout.addWidget(title)
+        settings = QGridLayout()
+        self.mode = QComboBox()
+        for label,key in [('Thematic map accuracy','accuracy'),('Change detection accuracy','validation'),('Temporal change analysis','change')]: self.mode.addItem(label,key)
+        self.design = QComboBox()
+        self.design.addItem('Unweighted / simple random','srs')
+        self.design.addItem('Stratified by mapped class / T1','strat')
+        self.area = QDoubleSpinBox(); self.area.setRange(0,1e15); self.area.setDecimals(3); self.area.setSpecialValueText('Not supplied')
+        self.units = QLineEdit('ha'); self.units.setMaximumWidth(75)
+        self.reps = QComboBox()
+        for n in (0,500,1000,5000): self.reps.addItem('Analytical only' if not n else str(n)+' bootstrap',n)
+        for index,(label,widget) in enumerate([('Purpose',self.mode),('Design',self.design),('Total area',self.area),('Units',self.units),('Intervals',self.reps)]):
+            row,col=divmod(index,3);settings.addWidget(QLabel(label),row,col*2);settings.addWidget(widget,row,col*2+1)
+        layout.addLayout(settings)
+        self.tabs = QTabWidget(); layout.addWidget(self.tabs,1)
+        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._help_tab()
+        bottom = QHBoxLayout()
+        self.status = QLabel('Load data and run analysis.'); self.status.setWordWrap(True)
+        self.progress = QProgressBar(); self.progress.setRange(0,0); self.progress.setMaximumWidth(110); self.progress.hide()
+        self.cancel = QPushButton('Cancel task'); self.cancel.clicked.connect(self.cancel_task); self.cancel.setEnabled(False)
+        self.run_button = QPushButton('Run analysis'); self.run_button.setStyleSheet('background:#a74627;color:white;font-weight:bold'); self.run_button.clicked.connect(self.run_analysis)
+        bottom.addWidget(self.status,1); bottom.addWidget(self.progress); bottom.addWidget(self.cancel); bottom.addWidget(self.run_button); layout.addLayout(bottom)
+        for widget in (self.mode,self.design,self.reps): widget.currentIndexChanged.connect(self.invalidate)
+        self.mode.currentIndexChanged.connect(self._mode_changed)
+        self.area.valueChanged.connect(self.invalidate); self.units.textChanged.connect(self.invalidate)
+        self.load_data(copy.deepcopy(PRACTICE),[],{'operation':'Teaching example'})
+
+    def button(self, text, handler, row):
+        widget = QPushButton(text); widget.clicked.connect(handler); row.addWidget(widget); return widget
+
+    def _input_tab(self):
+        page = QWidget(); layout = QVBoxLayout(page)
+        toolbar = QHBoxLayout()
+        for text,handler in [('Load Forest/Crop example',self.practice),('Import matrix CSV',self.import_matrix),('Import paired CSV',self.import_pairs),('Export matrix CSV',self.export_matrix),('Save session',self.save_session),('Load session',self.load_session)]: self.button(text,handler,toolbar)
+        layout.addLayout(toolbar)
+        self.source_tabs = QTabWidget()
+        attrs = QWidget(); form = QFormLayout(attrs)
+        self.vector = QgsMapLayerComboBox(); self.vector.setFilters(QgsMapLayerProxyModel.VectorLayer)
+        self.map_field = QgsFieldComboBox(); self.ref_field = QgsFieldComboBox(); self.model_field = QgsFieldComboBox(); self.block_field = QgsFieldComboBox()
+        for field in (self.model_field,self.block_field): field.setAllowEmptyFieldName(True)
+        self.selected = QCheckBox('Selected features only')
+        for label,widget in [('Vector / table layer',self.vector),('Mapped class',self.map_field),('Reference class',self.ref_field),('Model B (optional)',self.model_field),('Block ID (optional)',self.block_field),('',self.selected)]: form.addRow(label,widget)
+        self.vector.layerChanged.connect(self._vector_changed); self._vector_changed(self.vector.currentLayer())
+        import_button = QPushButton('Import layer field pairs'); import_button.clicked.connect(self.import_attributes); form.addRow(import_button)
+        rasters = QWidget(); rf = QFormLayout(rasters)
+        self.points = QgsMapLayerComboBox(); self.points.setFilters(QgsMapLayerProxyModel.PointLayer)
+        self.raster = QgsMapLayerComboBox(); self.raster.setFilters(QgsMapLayerProxyModel.RasterLayer)
+        self.raster_ref = QgsFieldComboBox(); self.raster_block = QgsFieldComboBox(); self.raster_block.setAllowEmptyFieldName(True)
+        self.points.layerChanged.connect(self._points_changed); self._points_changed(self.points.currentLayer())
+        self.band = QSpinBox(); self.band.setRange(1,10000)
+        self.raster_selected = QCheckBox('Selected reference points only')
+        for label,widget in [('Reference points',self.points),('Reference class field',self.raster_ref),('Block ID (optional)',self.raster_block),('Classified raster',self.raster),('Raster band',self.band),('',self.raster_selected)]: rf.addRow(label,widget)
+        note = QLabel('Raster codes must match the reference labels (e.g. 1 / 2). Points are transformed to the raster CRS. NoData and outside points are excluded and counted. Source layers are not modified.'); note.setWordWrap(True); rf.addRow(note)
+        sample_button = QPushButton('Sample raster at reference points'); sample_button.clicked.connect(self.import_raster); rf.addRow(sample_button)
+        self.source_tabs.addTab(attrs,'QGIS attribute pairs'); self.source_tabs.addTab(rasters,'Raster at reference points')
+        self.source_tabs.setMaximumHeight(295); layout.addWidget(self.source_tabs)
+        self.audit = QLabel(''); self.audit.setWordWrap(True); layout.addWidget(self.audit)
+        row = QHBoxLayout()
+        for text,handler in [('Add class',self.add_class),('Remove selected class',self.remove_class),('Transpose',self.transpose)]: self.button(text,handler,row)
+        row.addStretch(); layout.addLayout(row)
+        self.matrix = QTableWidget(); self.matrix.setSelectionBehavior(QAbstractItemView.SelectRows); self.matrix.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.matrix.itemChanged.connect(self._matrix_changed); layout.addWidget(self.matrix,1)
+        self.tabs.addTab(page,'Data & matrix')
+
+    def _metrics_tab(self):
+        page = QWidget(); layout = QVBoxLayout(page); toolbar = QHBoxLayout()
+        self.button('Select all',lambda:self.select_metrics(True),toolbar); self.button('Clear all',lambda:self.select_metrics(False),toolbar)
+        self.button('ⓘ Formula and reference',self.selected_metric_help,toolbar)
+        self.button('Export selected CSV',self.export_metrics,toolbar); self.button('Export JSON',self.export_json,toolbar); self.button('Export HTML report',self.export_html,toolbar)
+        layout.addLayout(toolbar)
+        split = QSplitter(); self.metric_list = QListWidget(); self.metric_list.setMinimumWidth(230)
+        self.metric_list.itemChanged.connect(self.populate_results); self.metric_list.itemDoubleClicked.connect(lambda item:self.show_metric_help(item.text()))
+        self.results_table = QTableWidget(); self.results_table.setColumnCount(6); self.results_table.setHorizontalHeaderLabels(['ⓘ','Metric','Class','Estimate','CI lower','CI upper'])
+        split.addWidget(self.metric_list); split.addWidget(self.results_table); split.setStretchFactor(1,1); layout.addWidget(split)
+        self.warning_text = QLabel(''); self.warning_text.setWordWrap(True); layout.addWidget(self.warning_text)
+        self.tabs.addTab(page,'Metrics')
+
+    def _figures_tab(self):
+        page = QWidget(); layout = QVBoxLayout(page); form = QGridLayout()
+        self.chart = QComboBox()
+        for key,label in CHARTS: self.chart.addItem(label,key)
+        self.palette = QComboBox(); self.palette.addItems(['YlOrBr','Oranges','viridis','cividis','tab10','Set2','magma','plasma','coolwarm','RdYlBu'])
+        self.fig_width = QDoubleSpinBox(); self.fig_height = QDoubleSpinBox()
+        for widget,value in [(self.fig_width,7),(self.fig_height,5)]: widget.setRange(3,16); widget.setSingleStep(.5); widget.setValue(value)
+        self.fig_font = QSpinBox(); self.fig_font.setRange(6,24); self.fig_font.setValue(10)
+        self.focus = QComboBox()
+        for index,(label,widget) in enumerate([('Figure',self.chart),('Palette',self.palette),('Width (in)',self.fig_width),('Height (in)',self.fig_height),('Font (pt)',self.fig_font),('Focus',self.focus)]):
+            row,col=divmod(index,3);form.addWidget(QLabel(label),row,col*2);form.addWidget(widget,row,col*2+1)
+        layout.addLayout(form); controls = QHBoxLayout()
+        self.button('Generate preview',lambda:self.render_plot('png',False),controls)
+        self.button('Export PNG · 300 dpi',lambda:self.render_plot('png',True),controls)
+        self.button('Export JPEG · 300 dpi',lambda:self.render_plot('jpeg',True),controls)
+        controls.addStretch(); layout.addLayout(controls)
+        self.plot_preview = QLabel('Run analysis, then generate a figure.'); self.plot_preview.setAlignment(Qt.AlignCenter)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(self.plot_preview); layout.addWidget(scroll,1)
+        note = QLabel('The heatmap shows row percentages. Area comparison plots show proportions; area units are available in the metrics table. Temporal intensities are per interval.'); note.setWordWrap(True); layout.addWidget(note)
+        self.tabs.addTab(page,'Figures')
+
+    def _planning_tab(self):
+        page = QWidget(); layout = QVBoxLayout(page); row = QHBoxLayout()
+        self.target = QDoubleSpinBox(); self.target.setDecimals(4); self.target.setRange(.0001,.9999); self.target.setValue(.02); self.target.setSingleStep(.005)
+        self.minimum = QSpinBox(); self.minimum.setRange(2,1000000); self.minimum.setValue(20)
+        self.allocation = QComboBox()
+        for label,key in [('Neyman optimal','neyman'),('Equal','equal'),('Proportional','proportional')]: self.allocation.addItem(label,key)
+        for label,widget in [('Target SE',self.target),('Minimum per class',self.minimum),('Allocation',self.allocation)]: row.addWidget(QLabel(label)); row.addWidget(widget)
+        self.button('Calculate sample plan',self.run_plan,row); self.button('Export plan CSV',self.export_plan,row)
+        layout.addLayout(row)
+        self.plan_table = QTableWidget(); self.plan_table.setColumnCount(4); self.plan_table.setHorizontalHeaderLabels(['Class','Population weight','Anticipated user accuracy','Recommended n'])
+        self.plan_table.itemChanged.connect(self.invalidate_plan); layout.addWidget(self.plan_table,1)
+        self.plan_result = QLabel('Supply population weights and anticipated class accuracies.'); self.plan_result.setWordWrap(True); layout.addWidget(self.plan_result)
+        help_row = QHBoxLayout()
+        for metric in ('Recommended n','Anticipated SE','95% margin'): self.button('ⓘ '+metric,lambda checked=False,key=metric:self.show_metric_help(key),help_row)
+        layout.addLayout(help_row)
+        self.tabs.addTab(page,'Sampling design')
+        self.plan = None
+        for widget in (self.target,self.minimum): widget.valueChanged.connect(self.invalidate_plan)
+        self.allocation.currentIndexChanged.connect(self.invalidate_plan)
+
+    def _comparison_tab(self):
+        page = QWidget(); layout = QVBoxLayout(page)
+        note = QLabel('Import individual paired records with model_b, optionally block_id. Comparisons are unweighted. Complete blocks trigger whole-block bootstrap, while the exact McNemar test still assumes independent pairs. Matrix/class edits discard paired records.'); note.setWordWrap(True); layout.addWidget(note)
+        row = QHBoxLayout(); self.button('Run paired / block analysis',self.run_compare,row); self.button('Export comparison CSV',self.export_comparison,row); row.addStretch(); layout.addLayout(row)
+        self.comparison_table = QTableWidget(); self.comparison_table.setColumnCount(3); self.comparison_table.setHorizontalHeaderLabels(['ⓘ','Statistic','Value']); layout.addWidget(self.comparison_table,1)
+        self.record_count = QLabel('No imported paired records.'); layout.addWidget(self.record_count)
+        self.tabs.addTab(page,'Model comparison')
+
+    def _help_tab(self):
+        page = QWidget(); layout = QVBoxLayout(page)
+        self.help_browser = QTextBrowser(); self.help_browser.setOpenExternalLinks(True); self.help_browser.setSource(QUrl.fromLocalFile(str(ROOT/'help/index.html'))); layout.addWidget(self.help_browser)
+        row = QHBoxLayout(); self.button('Open offline guide in browser',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT/'help/index.html'))),row)
+        self.button('Open illustrated web tutorial',lambda:QDesktopServices.openUrl(QUrl('https://mkganyago.github.io/map-accuracy-toolkit/#tutorial')),row)
+        layout.addLayout(row); self.tabs.addTab(page,'Tutorial & references')
+
+    def _vector_changed(self, layer):
+        for field in (self.map_field,self.ref_field,self.model_field,self.block_field): field.setLayer(layer)
+        self.model_field.setField(''); self.block_field.setField('')
+
+    def _points_changed(self, layer):
+        self.raster_ref.setLayer(layer); self.raster_block.setLayer(layer); self.raster_block.setField('')
+
+    def _mode_changed(self):
+        temporal = self.mode.currentData() == 'change'
+        self.reps.setEnabled(not temporal)
+        accuracy_only = {'accuracy','intervals','area','sources','category_sources'}
+        change_only = {'gainloss','transition','gain_uniform','loss_uniform'}
+        current = self.chart.currentData(); self.chart.clear()
+        for key,label in CHARTS:
+            if (temporal and key in accuracy_only) or (not temporal and key in change_only): continue
+            self.chart.addItem(label,key)
+        index = self.chart.findData(current)
+        self.chart.setCurrentIndex(max(0,index))
+
+    def error(self, error):
+        self.status.setText(str(getattr(error,'detail',error)))
+        QMessageBox.warning(self,'Map Accuracy Toolkit',str(getattr(error,'detail',error)))
+
+    def invalidate(self, *args):
+        if self._loading: return
+        self.result = None; self.result_data = None; self.plot_bytes = None
+        self.metric_list.clear(); self.results_table.setRowCount(0); self.plot_preview.clear()
+        self.comparison = None; self.comparison_table.setRowCount(0)
+        self.status.setText('Changes pending — run analysis.')
+
+    def _matrix_changed(self, item):
+        if self._loading: return
+        if item.column() == 0:
+            for i in range(self.matrix.rowCount()):
+                self.matrix.setHorizontalHeaderItem(i+2,QTableWidgetItem(self.matrix.item(i,0).text()))
+        if item.column() != 1:
+            self.records = []; self.record_count.setText('Matrix/class edit: paired records cleared; reimport before comparing.')
+        self.provenance = dict(self.provenance, matrix_edited=True)
+        self.invalidate(); self.populate_plan()
+
+    def collect(self):
+        names, weights, matrix = [], [], []
+        for i in range(self.matrix.rowCount()):
+            names.append(self.matrix.item(i,0).text().strip())
+            weights.append(float(self.matrix.item(i,1).text()))
+            matrix.append([float(self.matrix.item(i,j+2).text()) for j in range(self.matrix.rowCount())])
+        data = dict(names=names,matrix=matrix,weights=weights,design=self.design.currentData(),mode=self.mode.currentData(),area=self.area.value() or None,reps=0 if self.mode.currentData()=='change' else self.reps.currentData())
+        engine.validate(engine.Data(**data))
+        return data
+
+    def load_data(self, data, records=None, provenance=None):
+        engine.validate(engine.Data(**data))
+        self._loading = True
+        try:
+            self.mode.setCurrentIndex(max(0,self.mode.findData(data.get('mode','accuracy'))))
+            self.design.setCurrentIndex(max(0,self.design.findData(data.get('design','srs'))))
+            self.area.setValue(data.get('area') or 0)
+            self.reps.setCurrentIndex(max(0,self.reps.findData(data.get('reps',0))))
+            n = len(data['names']); self.matrix.setRowCount(n); self.matrix.setColumnCount(n+2)
+            self.matrix.setHorizontalHeaderLabels(['Class','Population weight']+data['names'])
+            for i,name in enumerate(data['names']):
+                self.matrix.setItem(i,0,QTableWidgetItem(name)); self.matrix.setItem(i,1,QTableWidgetItem(str(data.get('weights',[0]*n)[i])))
+                for j in range(n): self.matrix.setItem(i,j+2,QTableWidgetItem(str(data['matrix'][i][j])))
+            self.matrix.resizeColumnsToContents(); self.focus.clear(); self.focus.addItems(data['names'])
+            self.records = copy.deepcopy(records or []); self.provenance = copy.deepcopy(provenance or {'operation':'Manual matrix'})
+            self.audit.setText(json.dumps(self.provenance,ensure_ascii=False))
+            self.record_count.setText('{0} retained paired records.'.format(len(self.records)))
+            self.populate_plan()
+        finally:
+            self._loading = False
+        self._mode_changed(); self.invalidate()
+
+    def practice(self):
+        if QMessageBox.question(self,'Load teaching example','Replace the current inputs with the Forest/Crop teaching matrix? Export or save any work first.') != QMessageBox.Yes: return
+        self.load_data(copy.deepcopy(PRACTICE),[],{'operation':'Teaching example'})
+
+    def import_matrix(self):
+        path,_ = QFileDialog.getOpenFileName(self,'Import labelled square matrix','','CSV (*.csv *.tsv *.txt)')
+        if not path: return
+        try:
+            result = engine.load(engine.Import(text=Path(path).read_text(encoding='utf-8-sig'),kind='matrix'))
+            data = dict(PRACTICE,names=result['names'],matrix=result['matrix'],weights=[0]*len(result['names']))
+            self.load_data(data,[],{'operation':'Matrix CSV','file':os.path.basename(path)})
+        except Exception as error: self.error(error)
+
+    def import_pairs(self):
+        path,_ = QFileDialog.getOpenFileName(self,'Import paired observations','','CSV (*.csv *.tsv *.txt)')
+        if not path: return
+        try:
+            data,records = load_pairs(Path(path).read_text(encoding='utf-8-sig'))
+            self.load_data(data,records,{'operation':'Paired CSV','file':os.path.basename(path),'used':len(records)})
+        except Exception as error: self.error(error)
+
+    def import_attributes(self):
+        try:
+            data,records,audit = attribute_records(self.vector.currentLayer(),self.map_field.currentField(),self.ref_field.currentField(),self.model_field.currentField(),self.block_field.currentField(),self.selected.isChecked())
+            self.load_data(data,records,audit)
+        except Exception as error: self.error(error)
+
+    def import_raster(self):
+        try:
+            data,records,audit = raster_records(self.points.currentLayer(),self.raster_ref.currentField(),self.raster.currentLayer(),self.band.value(),self.raster_block.currentField(),self.raster_selected.isChecked())
+            self.load_data(data,records,audit)
+        except Exception as error: self.error(error)
+
+    def add_class(self):
+        try:
+            data = self.collect(); n=len(data['names']); name,ok=QInputDialog.getText(self,'Add class','Unique class name:')
+            if not ok or not name.strip(): return
+            data['names'].append(name.strip()); data['matrix']=[row+[0] for row in data['matrix']]+[[0]*(n+1)]; data['weights'].append(0)
+            self.load_data(data,[],{'operation':'Added class'})
+        except Exception as error: self.error(error)
+
+    def remove_class(self):
+        index = self.matrix.currentRow()
+        if index < 0 or self.matrix.rowCount() <= 2: self.status.setText('Select a row; at least two classes must remain.'); return
+        try:
+            data=self.collect(); keep=[i for i in range(len(data['names'])) if i!=index]
+            data.update(names=[data['names'][i] for i in keep],matrix=[[data['matrix'][i][j] for j in keep] for i in keep],weights=[data['weights'][i] for i in keep],design='srs',area=None)
+            self.load_data(data,[],{'operation':'Removed class; weighting reset to unweighted'})
+        except Exception as error: self.error(error)
+
+    def transpose(self):
+        try:
+            data=self.collect()
+            if data['design']=='strat': raise ValueError('Switch to unweighted design before transposing; map-class stratum weights cannot be transposed.')
+            data['matrix']=[list(row) for row in zip(*data['matrix'])]
+            self.load_data(data,[],{'operation':'Transposed input'})
+        except Exception as error: self.error(error)
+
+    def _submit(self, description, operation, finished):
+        if self._task is not None: self.status.setText('A task is already running. Wait or cancel it.'); return
+        self.run_button.setEnabled(False); self.cancel.setEnabled(True); self.tabs.setEnabled(False);
+        for control in (self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(False)
+        self.progress.show(); self.status.setText(description)
+        # QGIS/Qt objects remain on the GUI thread. Workers see only copied Python values.
+        def work(task):
+            if task.isCanceled(): return None
+            result = operation()
+            return None if task.isCanceled() else result
+        def done(exception,result=None):
+            if self._disposed: return
+            self._task=None; self.run_button.setEnabled(True); self.cancel.setEnabled(False); self.tabs.setEnabled(True); self.progress.hide()
+            for control in (self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(True)
+            self.reps.setEnabled(self.mode.currentData() != 'change')
+            if exception is not None: self.error(exception)
+            elif result is None: self.status.setText('Task cancelled; no results applied.')
+            else:
+                try: finished(result)
+                except Exception as error: self.error(error)
+        self._task=QgsTask.fromFunction(description,work,on_finished=done)
+        QgsApplication.taskManager().addTask(self._task)
+
+    def cancel_task(self):
+        if self._task is not None:
+            self._task.cancel(); self.status.setText('Cancelling after the current calculation step…')
+
+    def dispose(self):
+        self._disposed=True
+        if self._task is not None: self._task.cancel()
+
+    def run_analysis(self):
+        try: data=self.collect()
+        except Exception as error: self.error(error); return
+        snapshot=copy.deepcopy(data)
+        self._submit('Calculating metrics…',lambda:engine.compute(engine.Data(**snapshot)),lambda result:self.apply_result(data,result))
+
+    def apply_result(self, data, result):
+        self.result=result; self.result_data=copy.deepcopy(data)
+        self.metric_list.blockSignals(True); self.metric_list.clear()
+        for name in dict.fromkeys(list(result['overall'])+list(result['class_metrics'])):
+            item=QListWidgetItem(name); item.setFlags(item.flags() | Qt.ItemIsUserCheckable); item.setCheckState(CHECKED); item.setToolTip('Double-click for formula and reference'); self.metric_list.addItem(item)
+        self.metric_list.blockSignals(False); self.populate_results()
+        self.warning_text.setText('\n'.join(result['warnings']))
+        headline=result['overall'].get('Overall accuracy',result['overall'].get('Persistence'))
+        self.status.setText('Analysis ready · N={0} · {1}={2:.2f}%'.format(int(result['samples']),'Persistence' if data['mode']=='change' else 'OA',headline*100))
+        self.focus.clear(); self.focus.addItems(data['names'])
+
+    def selected_metrics(self):
+        return [self.metric_list.item(i).text() for i in range(self.metric_list.count()) if self.metric_list.item(i).checkState()==CHECKED]
+
+    def select_metrics(self, selected):
+        self.metric_list.blockSignals(True)
+        for i in range(self.metric_list.count()): self.metric_list.item(i).setCheckState(CHECKED if selected else UNCHECKED)
+        self.metric_list.blockSignals(False); self.populate_results()
+
+    def info_button(self, metric):
+        button=QPushButton('ⓘ'); button.setMaximumWidth(35); button.setToolTip('How '+metric+' is calculated')
+        button.clicked.connect(lambda checked=False,key=metric:self.show_metric_help(key)); return button
+
+    def populate_results(self, *args):
+        if self.result is None: return
+        rows=metric_rows(self.result,self.result_data['names'],self.selected_metrics()); self.results_table.setRowCount(len(rows))
+        for i,row in enumerate(rows):
+            self.results_table.setCellWidget(i,0,self.info_button(row[0]))
+            for j,value in enumerate(row): self.results_table.setItem(i,j+1,readonly(number(value) if j>=2 else value))
+        self.results_table.resizeColumnsToContents()
+
+    def selected_metric_help(self):
+        item=self.metric_list.currentItem()
+        self.show_metric_help(item.text() if item else 'Confidence intervals')
+
+    def show_metric_help(self, name):
+        import re
+        base=re.sub(r'^Model [AB] — ','',name)
+        base={'model_a':'Overall accuracy','model_b':'Overall accuracy'}.get(base,base)
+        entry=self.help_data['definitions'].get(base)
+        if not entry: return
+        dialog=QDialog(self); dialog.setWindowTitle(name+' — formula and reference'); dialog.resize(720,650); layout=QVBoxLayout(dialog)
+        browser=QTextBrowser(); browser.setOpenExternalLinks(True)
+        formula=entry['formula']+('\nClass: '+entry['classFormula'] if entry.get('classFormula') else '')
+        text='<h2>'+html.escape(name)+'</h2><p>'+html.escape(entry['description'])+'</p><pre>'+html.escape(formula)+'</pre><p>'+html.escape(entry['notes'])+'</p><h3>Symbols</h3><p>pᵢⱼ=nᵢⱼ/N (unweighted), or Wᵢnᵢⱼ/rᵢ (stratified). N is total observations; rᵢ is a row sample count; Wᵢ is mapped population share. Rᵢ and Cᵢ sum the joint proportions by row/column; Dᵢ=pᵢᵢ. OA is the diagonal sum. A is total area. qᵢ/eᵢ/sᵢ are class quantity/exchange/shift. Macro means omit undefined classes.</p>'
+        if name.startswith('Model ') or name in ('model_a','model_b'): text+='<p>Model-comparison estimates are unweighted and use the imported paired records.</p>'
+        text+='<h3>References</h3><ul>'+''.join('<li><a href="'+html.escape(self.help_data['references'][key]['url'])+'">'+html.escape(self.help_data['references'][key]['title'])+'</a></li>' for key in entry['refs'])+'</ul><p><a href="'+QUrl.fromLocalFile(str(ROOT/'help/index.html')).toString()+'">Open the full offline guide, including interval and variance formulas</a></p>'
+        browser.setHtml(text); layout.addWidget(browser)
+        close=QDialogButtonBox(QDialogButtonBox.Close); close.rejected.connect(dialog.reject); layout.addWidget(close); dialog.exec_()
+
+    def render_plot(self, fmt='png', save=False):
+        if self.result is None: self.status.setText('Run analysis before generating a figure.'); return
+        destination=None
+        if save:
+            destination,_=QFileDialog.getSaveFileName(self,'Export 300 dpi figure',self.chart.currentData()+('_300dpi.jpg' if fmt=='jpeg' else '_300dpi.png'),'JPEG (*.jpg)' if fmt=='jpeg' else 'PNG (*.png)')
+            if not destination: return
+        payload=dict(self.result_data,chart=self.chart.currentData(),palette=self.palette.currentText(),fmt=fmt,width=self.fig_width.value(),height=self.fig_height.value(),font=self.fig_font.value(),focus=max(0,self.focus.currentIndex()))
+        def complete(blob):
+            if destination:
+                Path(destination).write_bytes(blob); self.status.setText('Figure exported: '+destination)
+            else:
+                self.plot_bytes=blob; pixmap=QPixmap(); pixmap.loadFromData(blob); self.plot_preview.setPixmap(pixmap.scaled(1000,650,Qt.KeepAspectRatio,Qt.SmoothTransformation)); self.status.setText('Figure preview ready; exports retain the full 300 dpi size.')
+        self._submit('Rendering Matplotlib figure…',lambda:engine.plot(engine.Plot(**payload)).body,complete)
+
+    def populate_plan(self):
+        previous=self._loading; self._loading=True
+        try:
+            count=self.matrix.rowCount(); self.plan_table.setRowCount(count)
+            for i in range(count):
+                self.plan_table.setItem(i,0,readonly(self.matrix.item(i,0).text()))
+                self.plan_table.setItem(i,1,QTableWidgetItem(self.matrix.item(i,1).text()))
+                self.plan_table.setItem(i,2,QTableWidgetItem('0.8'))
+                self.plan_table.setItem(i,3,readonly('—'))
+            self.plan_table.resizeColumnsToContents(); self.plan=None
+        finally: self._loading=previous
+
+    def invalidate_plan(self, *args):
+        if self._loading: return
+        self.plan=None; self.plan_result.setText('Planning settings changed — recalculate.')
+        self._loading=True
+        try:
+            for i in range(self.plan_table.rowCount()): self.plan_table.setItem(i,3,readonly('—'))
+        finally: self._loading=False
+
+    def run_plan(self):
+        try:
+            count=self.plan_table.rowCount()
+            data=dict(names=[self.plan_table.item(i,0).text() for i in range(count)],weights=[float(self.plan_table.item(i,1).text()) for i in range(count)],anticipated=[float(self.plan_table.item(i,2).text()) for i in range(count)],target=self.target.value(),minimum=self.minimum.value(),allocation=self.allocation.currentData())
+        except Exception as error: self.error(error); return
+        def complete(result):
+            self.plan=result; self._loading=True
+            try:
+                for i,value in enumerate(result['allocation']): self.plan_table.setItem(i,3,readonly(value))
+            finally: self._loading=False
+            self.plan_result.setText('Total n={0} · anticipated SE={1:.6f} · approximate 95% margin=±{2:.2f} percentage points. Independent within-stratum samples; no finite-population correction.'.format(result['total'],result['se'],result['margin']*100)); self.status.setText('Sample plan ready.')
+        self._submit('Planning sample allocation…',lambda:engine.plan(engine.Plan(**data)),complete)
+
+    def run_compare(self):
+        if self.mode.currentData()=='change': self.status.setText('Switch to accuracy mode for model comparison.'); return
+        if not self.records: self.status.setText('Import paired records before comparing models.'); return
+        records=copy.deepcopy(self.records)
+        def complete(result):
+            self.comparison=result; self.comparison_table.setRowCount(len(result))
+            for i,(key,value) in enumerate(result.items()):
+                self.comparison_table.setCellWidget(i,0,self.info_button(key)); self.comparison_table.setItem(i,1,readonly(key))
+                text=' – '.join(number(x) for x in value) if isinstance(value,list) else number(value) if isinstance(value,(float,int)) else str(value)
+                self.comparison_table.setItem(i,2,readonly(text))
+            self.comparison_table.resizeColumnsToContents(); self.status.setText('Paired comparison ready; estimates are unweighted.')
+        self._submit('Calculating paired / block comparison…',lambda:engine.compare(engine.Records(records=records,reps=1000)),complete)
+
+    def export_matrix(self):
+        try:
+            data=self.collect(); path,_=QFileDialog.getSaveFileName(self,'Export matrix','matrix.csv','CSV (*.csv)')
+            if path: write_csv(path,['']+data['names'],[[name]+data['matrix'][i] for i,name in enumerate(data['names'])])
+        except Exception as error: self.error(error)
+
+    def export_metrics(self):
+        if self.result is None: self.status.setText('Run analysis before exporting results.'); return
+        path,_=QFileDialog.getSaveFileName(self,'Export selected metrics','accuracy_metrics.csv','CSV (*.csv)')
+        if path:
+            try: write_csv(path,['Metric','Class','Estimate','CI lower','CI upper'],metric_rows(self.result,self.result_data['names'],self.selected_metrics()))
+            except Exception as error: self.error(error)
+
+    def report_payload(self):
+        return {'plugin_version':'0.1.0','data':self.result_data,'units':self.units.text(),'provenance':self.provenance,'selected_metrics':self.selected_metrics(),'results':self.result}
+
+    def export_json(self):
+        if self.result is None: self.status.setText('Run analysis before exporting results.'); return
+        path,_=QFileDialog.getSaveFileName(self,'Export full result JSON','accuracy_results.json','JSON (*.json)')
+        if path:
+            try: Path(path).write_text(json.dumps(self.report_payload(),ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
+            except Exception as error: self.error(error)
+
+    def export_html(self):
+        if self.result is None: self.status.setText('Run analysis before exporting results.'); return
+        path,_=QFileDialog.getSaveFileName(self,'Export HTML report','accuracy_report.html','HTML (*.html)')
+        if path:
+            try: Path(path).write_text(html_report(self.result_data,self.result,dict(self.provenance,area_units=self.units.text()),self.selected_metrics()),encoding='utf-8')
+            except Exception as error: self.error(error)
+
+    def export_plan(self):
+        if self.plan is None: self.status.setText('Calculate a sample plan first.'); return
+        path,_=QFileDialog.getSaveFileName(self,'Export sample plan','sample_plan.csv','CSV (*.csv)')
+        if path:
+            try: write_csv(path,['Class','Population weight','Anticipated user accuracy','Recommended n'],[[self.plan_table.item(i,j).text() for j in range(4)] for i in range(self.plan_table.rowCount())])
+            except Exception as error: self.error(error)
+
+    def export_comparison(self):
+        if self.comparison is None: self.status.setText('Run a paired comparison first.'); return
+        path,_=QFileDialog.getSaveFileName(self,'Export paired comparison','model_comparison.csv','CSV (*.csv)')
+        if path:
+            try: write_csv(path,['Statistic','Value'],[[key,json.dumps(value,ensure_ascii=False)] for key,value in self.comparison.items()])
+            except Exception as error: self.error(error)
+
+    def save_session(self):
+        try:
+            data=self.collect(); path,_=QFileDialog.getSaveFileName(self,'Save session','map_accuracy_session.json','JSON (*.json)')
+            if path: Path(path).write_text(json.dumps({'format':'map-accuracy-qgis-1','data':data,'records':self.records,'provenance':self.provenance,'units':self.units.text()},ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
+        except Exception as error: self.error(error)
+
+    def load_session(self):
+        path,_=QFileDialog.getOpenFileName(self,'Restore session','','JSON (*.json)')
+        if not path: return
+        try:
+            payload=json.loads(Path(path).read_text(encoding='utf-8'))
+            if payload.get('format')!='map-accuracy-qgis-1': raise ValueError('This file is not a Map Accuracy Toolkit QGIS session.')
+            data=payload['data']; records=payload.get('records',[])
+            if records:
+                from .records import from_records
+                paired,_=from_records(records)
+                if paired['names']!=data['names'] or paired['matrix']!=data['matrix']: raise ValueError('Session paired records do not match the stored matrix.')
+            self.load_data(data,records,payload.get('provenance',{})); self.units.setText(payload.get('units','ha'))
+        except Exception as error: self.error(error)

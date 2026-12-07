@@ -1,0 +1,474 @@
+{
+  "definitions": {
+    "Validation / transition count": {
+      "description": "Number of paired observations in the input matrix, including diagonal and off-diagonal cells.",
+      "formula": "N = ∑ᵢ ∑ⱼ nᵢⱼ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "This is the raw sample count, even for a stratified analysis. It is not the mapped population area or pixel total.",
+      "classFormula": null
+    },
+    "Overall accuracy": {
+      "description": "Estimated fraction for which the mapped class equals the reference class.",
+      "formula": "OA = ∑ᵢ Dᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "Uses area-weighted cell proportions under stratified sampling. It is sample accuracy only when the unweighted design is selected.",
+      "classFormula": null
+    },
+    "Kappa": {
+      "description": "Agreement relative to the agreement expected from the two marginal class distributions.",
+      "formula": "pₑ = ∑ᵢ Rᵢ Cᵢ\nκ = (OA − pₑ) / (1 − pₑ)",
+      "refs": [
+        "kappa"
+      ],
+      "notes": "The marginal distributions come from the weighted matrix when stratified. The value is undefined when pₑ = 1. Kappa depends on class prevalence and is not an independent validation of the reference data.",
+      "classFormula": null
+    },
+    "MCC": {
+      "description": "Multiclass Matthews correlation coefficient, calculated from the full joint class distribution.",
+      "formula": "MCC = (OA − ∑ᵢ Rᵢ Cᵢ) / √[(1 − ∑ᵢ Rᵢ²)(1 − ∑ᵢ Cᵢ²)]",
+      "refs": [
+        "mcc"
+      ],
+      "notes": "The code clamps the expression inside the square root to at least zero to avoid negative roundoff. A zero denominator gives an undefined value.",
+      "classFormula": null
+    },
+    "User accuracy": {
+      "description": "Fraction of mapped class i that belongs to reference class i; also called precision.",
+      "formula": "UAᵢ = Dᵢ / Rᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "Producer accuracy": {
+      "description": "Fraction of reference class i correctly mapped as class i; also called recall or sensitivity.",
+      "formula": "PAᵢ = Dᵢ / Cᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "Commission error": {
+      "description": "Fraction of mapped class i assigned to another reference class.",
+      "formula": "CEᵢ = 1 − UAᵢ = (Rᵢ − Dᵢ) / Rᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "Omission error": {
+      "description": "Fraction of reference class i assigned to another mapped class.",
+      "formula": "OEᵢ = 1 − PAᵢ = (Cᵢ − Dᵢ) / Cᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "F1": {
+      "description": "Harmonic balance between user and producer accuracy for one class.",
+      "formula": "F1ᵢ = 2Dᵢ / (Rᵢ + Cᵢ)",
+      "refs": [
+        "classification"
+      ],
+      "notes": "The app uses this direct formula. If a class has no agreement but occurs in either marginal, F1 is zero; if both marginals are zero, it is undefined.",
+      "classFormula": null
+    },
+    "IoU": {
+      "description": "Intersection over union (Jaccard index) for mapped and reference membership of one class.",
+      "formula": "IoUᵢ = Dᵢ / (Rᵢ + Cᵢ − Dᵢ)",
+      "refs": [
+        "classification"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "Specificity": {
+      "description": "One-versus-rest true-negative rate: fraction of reference observations outside class i that are also mapped outside i.",
+      "formula": "TNᵢ = 1 − Rᵢ − Cᵢ + Dᵢ\nSpecificityᵢ = TNᵢ / (1 − Cᵢ)",
+      "refs": [
+        "classification"
+      ],
+      "notes": "The denominator is the reference-negative fraction, because columns represent reference labels.",
+      "classFormula": null
+    },
+    "Macro F1": {
+      "description": "Arithmetic mean of the defined class F1 scores, with equal weight for each class.",
+      "formula": "Macro F1 = (∑ᵢ∈S F1ᵢ) / |S|",
+      "refs": [
+        "classification"
+      ],
+      "notes": "S contains classes with a defined F1. NumPy nanmean excludes undefined class values. Equal class averaging is applied after computing metrics from the joint proportion matrix.",
+      "classFormula": null
+    },
+    "Balanced accuracy": {
+      "description": "Arithmetic mean of defined producer accuracies (class recalls).",
+      "formula": "BA = (∑ᵢ∈S PAᵢ) / |S|",
+      "refs": [
+        "balanced",
+        "classification"
+      ],
+      "notes": "S contains classes with a defined producer accuracy. This is multiclass macro recall, with no chance adjustment.",
+      "classFormula": null
+    },
+    "Mean IoU": {
+      "description": "Arithmetic mean of the defined class intersection-over-union scores.",
+      "formula": "Mean IoU = (∑ᵢ∈S IoUᵢ) / |S|",
+      "refs": [
+        "classification"
+      ],
+      "notes": "S contains classes with a defined IoU. Undefined class values are excluded.",
+      "classFormula": null
+    },
+    "Adjusted proportion": {
+      "description": "Estimated reference-class share of the domain, obtained by summing down column i.",
+      "formula": "P̂ᵢ = Cᵢ = ∑ⱼ pⱼᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "Under stratified sampling this uses mapped-stratum population weights. In the unweighted design it is the reference sample proportion; population inference requires a suitable sampling design.",
+      "classFormula": null
+    },
+    "Adjusted area": {
+      "description": "Estimated reference-class area in the same units as the supplied total map area.",
+      "formula": "Âᵢ = A × Cᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "A is the total map area entered by the user. The confidence limits for adjusted proportion are multiplied by A. This output is available only when total area is supplied.",
+      "classFormula": null
+    },
+    "Agreement": {
+      "description": "Share of the entire domain jointly assigned to class i in map and reference.",
+      "formula": "Agreementᵢ = Dᵢ = pᵢᵢ",
+      "refs": [
+        "pontius",
+        "olofsson"
+      ],
+      "notes": "This is a joint proportion of the domain, not a conditional accuracy for class i.",
+      "classFormula": null
+    },
+    "Omission disagreement": {
+      "description": "Reference class i found outside mapped class i, expressed as a share of the whole domain.",
+      "formula": "Oᵢ = Cᵢ − Dᵢ",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "Unlike omission error, this quantity is not divided by Cᵢ.",
+      "classFormula": null
+    },
+    "Commission disagreement": {
+      "description": "Mapped class i found outside reference class i, expressed as a share of the whole domain.",
+      "formula": "Fᵢ = Rᵢ − Dᵢ",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "Unlike commission error, this quantity is not divided by Rᵢ.",
+      "classFormula": null
+    },
+    "Quantity": {
+      "description": "Difference attributable to unequal class totals in the two marginal distributions.",
+      "formula": "Q = ½ ∑ᵢ qᵢ",
+      "refs": [
+        "pontius",
+        "allocation"
+      ],
+      "notes": "Each class component counts its incoming and outgoing discrepancy. Consequently, class components sum to twice the overall component.",
+      "classFormula": "qᵢ = |Cᵢ − Rᵢ|"
+    },
+    "Exchange": {
+      "description": "Reciprocal off-diagonal differences between each pair of classes.",
+      "formula": "E = ½ ∑ᵢ eᵢ",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "The minimum of pᵢⱼ and pⱼᵢ measures the reciprocal part for a class pair. Class exchange components sum to twice overall exchange.",
+      "classFormula": "eᵢ = 2 ∑ⱼ≠ᵢ min(pᵢⱼ, pⱼᵢ)"
+    },
+    "Shift": {
+      "description": "Remaining difference after quantity and reciprocal exchange have been removed.",
+      "formula": "S = ½ ∑ᵢ sᵢ",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "The maximum with zero guards against negative numerical roundoff. Shift can occur with three or more classes. Overall difference = Q + E + S.",
+      "classFormula": "sᵢ = max[0, (Cᵢ − Dᵢ) + (Rᵢ − Dᵢ) − qᵢ − eᵢ]"
+    },
+    "Allocation": {
+      "description": "Difference attributable to class allocation after marginal quantity differences are removed.",
+      "formula": "Allocation = E + S = ½ ∑ᵢ (eᵢ + sᵢ)",
+      "refs": [
+        "allocation",
+        "pontius"
+      ],
+      "notes": "In accuracy mode, 1 − OA = Q + Allocation. In temporal mode, the same decomposition describes observed change, not validation error.",
+      "classFormula": null
+    },
+    "Quantity intensity": {
+      "description": "Class quantity component divided by all incoming plus outgoing off-diagonal mass for that class.",
+      "formula": "Quantity intensityᵢ = qᵢ / [(Cᵢ − Dᵢ) + (Rᵢ − Dᵢ)]",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "This app normalises the class component by class difference. Quantity, exchange and shift intensities sum to one when the denominator is positive. This is not an annual rate.",
+      "classFormula": null
+    },
+    "Exchange intensity": {
+      "description": "Class exchange component divided by all incoming plus outgoing off-diagonal mass for that class.",
+      "formula": "Exchange intensityᵢ = eᵢ / [(Cᵢ − Dᵢ) + (Rᵢ − Dᵢ)]",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "This is the app’s component-share normalisation. It is undefined for a class with no incoming or outgoing difference.",
+      "classFormula": null
+    },
+    "Shift intensity": {
+      "description": "Class shift component divided by all incoming plus outgoing off-diagonal mass for that class.",
+      "formula": "Shift intensityᵢ = sᵢ / [(Cᵢ − Dᵢ) + (Rᵢ − Dᵢ)]",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "This is the app’s component-share normalisation. It is undefined for a class with no incoming or outgoing difference.",
+      "classFormula": null
+    },
+    "Persistence": {
+      "description": "Share that remains in the same class from T1 (rows) to T2 (columns).",
+      "formula": "Persistence = ∑ᵢ Dᵢ",
+      "refs": [
+        "pontius"
+      ],
+      "notes": "Persistence describes observed transitions. It does not establish map accuracy.",
+      "classFormula": "Persistenceᵢ = Dᵢ"
+    },
+    "Total change": {
+      "description": "Share that changes class between the two dates.",
+      "formula": "Total change = 1 − ∑ᵢ Dᵢ = Q + E + S",
+      "refs": [
+        "pontius",
+        "intensity"
+      ],
+      "notes": "This is the fraction changing during the entire interval, without division by elapsed years.",
+      "classFormula": null
+    },
+    "Gross gain": {
+      "description": "Share entering class i from other classes between T1 and T2.",
+      "formula": "Gᵢ = Cᵢ − Dᵢ = ∑ⱼ≠ᵢ pⱼᵢ",
+      "refs": [
+        "pontius",
+        "intensity"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "Gross loss": {
+      "description": "Share leaving class i for other classes between T1 and T2.",
+      "formula": "Lᵢ = Rᵢ − Dᵢ = ∑ⱼ≠ᵢ pᵢⱼ",
+      "refs": [
+        "pontius",
+        "intensity"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "Net change": {
+      "description": "Signed difference between the T2 and T1 class proportions.",
+      "formula": "Net changeᵢ = Cᵢ − Rᵢ = Gᵢ − Lᵢ",
+      "refs": [
+        "pontius",
+        "intensity"
+      ],
+      "notes": "Positive values indicate net gain; negative values indicate net loss. Net change can be zero despite substantial gross gain and loss.",
+      "classFormula": null
+    },
+    "Gross change": {
+      "description": "Sum of gain into and loss out of a class during the interval.",
+      "formula": "Gross changeᵢ = Gᵢ + Lᵢ = Cᵢ + Rᵢ − 2Dᵢ",
+      "refs": [
+        "pontius",
+        "intensity"
+      ],
+      "notes": "Summing across classes counts every changed location twice; half that sum equals total change.",
+      "classFormula": null
+    },
+    "Gain intensity": {
+      "description": "Fraction of the class’s T2 extent that was gained during the interval.",
+      "formula": "Gain intensityᵢ = Gᵢ / Cᵢ",
+      "refs": [
+        "intensity",
+        "pontius"
+      ],
+      "notes": "The app implements an interval fraction. It does not divide by interval duration, so it is not the annualised intensity used in full multi-interval intensity analysis.",
+      "classFormula": null
+    },
+    "Loss intensity": {
+      "description": "Fraction of the class’s T1 extent that was lost during the interval.",
+      "formula": "Loss intensityᵢ = Lᵢ / Rᵢ",
+      "refs": [
+        "intensity",
+        "pontius"
+      ],
+      "notes": "The app implements an interval fraction and does not divide by elapsed years.",
+      "classFormula": null
+    },
+    "Recommended n": {
+      "description": "Recommended sample count per map-class stratum for the selected target standard error and allocation.",
+      "formula": "sᵢ = √[uᵢ(1 − uᵢ)]\nN₀ = [∑ᵢ:αᵢ>0 (Wᵢsᵢ)² / αᵢ] / t²\nnᵢ = max(m, ceil(N₀αᵢ))\nTotal n = ∑ᵢ nᵢ",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "uᵢ is anticipated user accuracy, t is target SE, and m is minimum samples per class. Normalised allocation αᵢ is 1/K (equal), Wᵢ (proportional), or Wᵢsᵢ / ∑ⱼ Wⱼsⱼ (Neyman). If every sᵢ is zero, the implementation falls back to αᵢ = Wᵢ. Minimums and upward rounding can increase total n. No finite-population correction is used.",
+      "classFormula": null
+    },
+    "Anticipated SE": {
+      "description": "Approximate standard error of overall accuracy for the proposed stratified design.",
+      "formula": "SE = √[∑ᵢ Wᵢ² uᵢ(1 − uᵢ) / nᵢ]",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "uᵢ is anticipated user accuracy, Wᵢ is normalised mapped population weight and nᵢ is the recommended stratum sample count. The planner assumes independent random sampling within strata and a large population.",
+      "classFormula": null
+    },
+    "95% margin": {
+      "description": "Approximate two-sided normal margin of error for the sample plan.",
+      "formula": "Margin = 1.96 × anticipated SE",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "Shown as percentage points. This is a planning approximation based on anticipated accuracy, not an interval estimated from collected validation data.",
+      "classFormula": null
+    },
+    "Confidence intervals": {
+      "description": "95% uncertainty intervals, using the method implemented for each statistic and sampling design.",
+      "formula": "Wilson, stratified normal or percentile bootstrap; see the calculation details below.",
+      "refs": [
+        "wilson",
+        "olofsson",
+        "bootstrap"
+      ],
+      "notes": "",
+      "classFormula": null
+    },
+    "model_a": {
+      "description": "Unweighted accuracy of model A on the imported paired reference records.",
+      "formula": "OAₐ = (1/N) ∑ₖ I(map_classₖ = ref_classₖ)",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "I(condition) is one when the condition is true and zero otherwise. Model comparison uses imported records, independently of the matrix sampling-design setting.",
+      "classFormula": null
+    },
+    "model_b": {
+      "description": "Unweighted accuracy of model B on the same imported reference records.",
+      "formula": "OAᵦ = (1/N) ∑ₖ I(model_bₖ = ref_classₖ)",
+      "refs": [
+        "olofsson"
+      ],
+      "notes": "A model_b label must be supplied for every imported record to enable the paired model-B outputs.",
+      "classFormula": null
+    },
+    "difference": {
+      "description": "Signed difference in unweighted overall accuracy on the same reference samples.",
+      "formula": "ΔOA = OAₐ − OAᵦ",
+      "refs": [
+        "mcnemar",
+        "bootstrap"
+      ],
+      "notes": "Positive values favour model A. Bootstrap resamples keep both model predictions and reference labels paired.",
+      "classFormula": null
+    },
+    "mcnemar_p": {
+      "description": "Exact two-sided test of equal marginal correctness for paired predictions.",
+      "formula": "b = count(A correct, B incorrect)\nc = count(A incorrect, B correct)\nX ∼ Binomial(b + c, 0.5)\np = min[1, 2 Pr(X ≤ min(b, c))]",
+      "refs": [
+        "mcnemar",
+        "binomial"
+      ],
+      "notes": "The app calls scipy.stats.binomtest(b, b+c, 0.5), with a two-sided alternative. If b+c is zero, p=1. The test assumes independent paired observations; it is not adjusted for spatial blocks even when the bootstrap uses blocks.",
+      "classFormula": null
+    },
+    "model_a_ci": {
+      "description": "Percentile bootstrap interval for unweighted model-A overall accuracy.",
+      "formula": "CI₉₅ = [quantile₀.₀₂₅(OAₐ*), quantile₀.₉₇₅(OAₐ*)]",
+      "refs": [
+        "bootstrap"
+      ],
+      "notes": "Uses 1,000 replicates and seed 42. If every record has a block_id, whole blocks are sampled with replacement (the same number of blocks as observed); otherwise individual records are sampled with replacement. At least two blocks are required for block resampling.",
+      "classFormula": null
+    },
+    "difference_ci": {
+      "description": "Percentile bootstrap interval for the paired accuracy difference.",
+      "formula": "ΔOA* = OAₐ* − OAᵦ*\nCI₉₅ = [quantile₀.₀₂₅(ΔOA*), quantile₀.₉₇₅(ΔOA*)]",
+      "refs": [
+        "bootstrap"
+      ],
+      "notes": "Uses the same paired records or spatial-block draws for both models, with 1,000 replicates and seed 42. Unequal block sizes can give different replicate sample counts. Available only when model B is present for every record.",
+      "classFormula": null
+    },
+    "method": {
+      "description": "Resampling unit used for model-comparison intervals.",
+      "formula": "All records have block_id → sample whole blocks\nOtherwise → sample individual paired records",
+      "refs": [
+        "bootstrap"
+      ],
+      "notes": "Every replicate retains the model-A, model-B and reference labels together. The exact McNemar test is computed separately and does not use the block-bootstrap distribution.",
+      "classFormula": null
+    }
+  },
+  "references": {
+    "olofsson": {
+      "title": "Olofsson, P. et al. (2014). Good practices for estimating area and assessing accuracy of land change. Remote Sensing of Environment, 148, 42–57.",
+      "url": "https://doi.org/10.1016/j.rse.2014.02.015"
+    },
+    "pontius": {
+      "title": "Pontius, R. G. Jr. (2022). Metrics That Make a Difference: How to Analyze Change and Error. Springer. Chapter 4, equations 4.3–4.15.",
+      "url": "https://doi.org/10.1007/978-3-030-70765-1"
+    },
+    "allocation": {
+      "title": "Pontius, R. G. Jr. & Millones, M. (2011). Death to Kappa: Birth of quantity disagreement and allocation disagreement for accuracy assessment. International Journal of Remote Sensing, 32(15), 4407–4429.",
+      "url": "https://doi.org/10.1080/01431161.2011.552923"
+    },
+    "intensity": {
+      "title": "Aldwaik, S. Z. & Pontius, R. G. Jr. (2012). Intensity analysis to unify measurements of size and stationarity of land changes by interval, category, and transition. Landscape and Urban Planning, 106(1), 103–114.",
+      "url": "https://doi.org/10.1016/j.landurbplan.2012.02.010"
+    },
+    "classification": {
+      "title": "Scikit-learn developers. Metrics and scoring: classification metrics (F1, Jaccard, specificity and macro averaging). Definitions are expressed here using this app’s map-row/reference-column convention.",
+      "url": "https://scikit-learn.org/stable/modules/model_evaluation.html#classification-metrics"
+    },
+    "kappa": {
+      "title": "Cohen, J. (1960). A coefficient of agreement for nominal scales. Educational and Psychological Measurement, 20(1), 37–46.",
+      "url": "https://doi.org/10.1177/001316446002000104"
+    },
+    "mcc": {
+      "title": "Gorodkin, J. (2004). Comparing two K-category assignments by a K-category correlation coefficient. Computational Biology and Chemistry, 28(5–6), 367–374.",
+      "url": "https://doi.org/10.1016/j.compbiolchem.2004.09.006"
+    },
+    "balanced": {
+      "title": "Brodersen, K. H. et al. (2010). The balanced accuracy and its posterior distribution. 20th International Conference on Pattern Recognition, 3121–3124.",
+      "url": "https://doi.org/10.1109/ICPR.2010.764"
+    },
+    "wilson": {
+      "title": "Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. Journal of the American Statistical Association, 22(158), 209–212.",
+      "url": "https://doi.org/10.1080/01621459.1927.10502953"
+    },
+    "bootstrap": {
+      "title": "SciPy developers. Bootstrap confidence intervals: percentile method. The app implements multinomial and paired/block resampling directly with NumPy.",
+      "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html"
+    },
+    "mcnemar": {
+      "title": "McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. Psychometrika, 12, 153–157.",
+      "url": "https://doi.org/10.1007/BF02295996"
+    },
+    "binomial": {
+      "title": "SciPy developers. scipy.stats.binomtest: exact two-sided binomial test, used here for the exact McNemar test.",
+      "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html"
+    }
+  }
+}

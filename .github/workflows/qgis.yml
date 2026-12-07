@@ -1,0 +1,60 @@
+name: Check QGIS plugin
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r backend/requirements.txt pillow
+      - run: python scripts/build_qgis_plugin.py
+      - run: python -m unittest discover -s qgis -p tests_core.py -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgis-plugin-installable
+          path: qgis/releases/*
+  qgis-3-4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull the official QGIS 3.4 image
+        run: docker pull qgis/qgis:release-3_4
+      - name: Test the native plugin in QGIS 3.4
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e QT_QPA_PLATFORM=offscreen -e QTWEBENGINE_DISABLE_SANDBOX=1 \
+            --entrypoint /bin/bash qgis/qgis:release-3_4 -c '
+              python3 -m pip install --ignore-installed "pip<22" &&
+              python3 -m pip install --ignore-installed numpy==1.19.5 scipy==1.5.4 matplotlib==3.3.4 &&
+              python3 qgis/tests/test_qgis.py'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qgis-3-4-native-screenshots
+          path: qgis/test-artifacts/
+  qgis-modern:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ubuntu QGIS and scientific dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends python3-qgis qgis-providers python3-numpy python3-scipy python3-matplotlib
+      - name: Test native layer imports and UI
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: /usr/bin/python3 qgis/tests/test_qgis.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qgis-modern-native-screenshots
+          path: qgis/test-artifacts/
