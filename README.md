@@ -2,7 +2,7 @@
 
 A warm terracotta, sand and cream research workspace for thematic map accuracy, land-cover change and sampling design.
 
-Hosted address (available after Pages is enabled): **[Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/)**
+**[Open Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/)**
 
 The GitHub Pages edition runs the shared Python engine on your device with Pyodide in a web worker. NumPy, SciPy, Pydantic and Matplotlib perform the same calculations and 300 dpi exports as the local edition. No backend server or API key is required. The first visit downloads the Python runtime and scientific libraries from jsDelivr; allow time for the engine to initialise. Input records are processed in browser memory and are not uploaded. Refreshing clears the session. An internet connection is required to load the app, runtime and libraries; this is not an offline installation.
 
