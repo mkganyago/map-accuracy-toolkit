@@ -12,7 +12,7 @@ export async function previewRaster(raster,band=1,continuous=false,window=null){
   else{if(!legend.has(value)){const hue=((value*137.508)%360+360)%360;const c=.55,x=c*(1-Math.abs((hue/60)%2-1)),m=.23;const pairs=[[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][Math.floor(hue/60)];legend.set(value,pairs.map(v=>Math.round((v+m)*255)).concat(255));}color=palette?.[value]||legend.get(value);}
   rgba.set(color.slice(0,4),i*4);
  }
- return {imageWindow:region,width:size[0],height:size[1],rasterWidth:raster.width,rasterHeight:raster.height,rgba:Array.from(rgba),transform:Array.from(raster.transform),continuous,min:continuous?min:null,max:continuous?max:null};
+ return {crs:raster.crs||'',legend:continuous?[]:[...legend].slice(0,100).map(([value,color])=>({value,color:palette?.[value]||color})),imageWindow:region,width:size[0],height:size[1],rasterWidth:raster.width,rasterHeight:raster.height,rgba:Array.from(rgba),transform:Array.from(raster.transform),continuous,min:continuous?min:null,max:continuous?max:null};
 }
 export function scanWindow(raster,requested){const w=requested||[0,0,raster.width,raster.height];if(w.length!==4||w.some(v=>!Number.isSafeInteger(v))||w[0]<0||w[1]<0||w[2]<1||w[3]<1||w[0]+w[2]>raster.width||w[1]+w[3]>raster.height)throw Error('The sampling extent must be a valid whole-pixel window within the raster.');if(w[2]*w[3]>50000000)throw Error('This scan is limited to 50 million pixels. Zoom to a smaller map extent and use that extent, especially for remote rasters.');return w;}
 export async function visitPixels(raster,{band=1,window,nodata=null},visitor,onProgress=()=>{}){

@@ -98,4 +98,4 @@ The online Beta displays a [development disclaimer and limitation of liability](
 
 Use **Raster & points** to open a classified raster and labelled point vector with [Terrio](https://terrio.dev/), extract full-resolution pixel classes, review exclusions and match class labels. Download compatible paired/matrix CSV, a complete point audit and data sources and processing history, or populate the current confusion matrix and calculate accuracy directly. Includes a 500-point [SMByC / AcATaMa Tinigua teaching example](https://github.com/SMByC/AcATaMa/tree/main/examples), clearly labelled as demonstration data. [Formats, methods, source derivation, limits and tests](docs/RASTER_POINTS.md).
 
-See [Complete online assessment workflow — Beta 6](docs/ASSESSMENT_WORKFLOW.md) for map inspection, original-stratum estimates, saved projects, reports, raster-score TOC, uncertainty, sample generation and remote COG access.
+See [Complete online assessment workflow — Beta 7](docs/ASSESSMENT_WORKFLOW.md) for map inspection, original-stratum estimates, saved projects, reports, raster-score TOC, uncertainty, sample generation and remote COG access.

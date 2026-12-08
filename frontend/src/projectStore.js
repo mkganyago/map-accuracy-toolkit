@@ -1,7 +1,8 @@
 import {useEffect,useRef} from 'react';
 import packageInfo from '../package.json';
-const sections=new Map();
-export function useProjectSection(name,snapshot,restore){const current=useRef({snapshot,restore});current.current={snapshot,restore};useEffect(()=>{const api={snapshot:()=>current.current.snapshot,restore:(state,files)=>current.current.restore(state,files)};sections.set(name,api);return()=>{if(sections.get(name)===api)sections.delete(name)}},[name]);}
+const sections=new Map(),registrationWaiters=new Map();
+function waitForSection(name){if(sections.has(name))return Promise.resolve(sections.get(name));return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{registrationWaiters.delete(name);reject(Error('The saved map could not finish loading. Retry the project restore while connected.'))},15000);registrationWaiters.set(name,api=>{clearTimeout(timer);registrationWaiters.delete(name);resolve(api)})})}
+export function useProjectSection(name,snapshot,restore){const current=useRef({snapshot,restore});current.current={snapshot,restore};useEffect(()=>{const api={snapshot:()=>current.current.snapshot,restore:(state,files)=>current.current.restore(state,files)};sections.set(name,api);registrationWaiters.get(name)?.(api);return()=>{if(sections.get(name)===api)sections.delete(name)}},[name]);}
 export function projectSection(name){return sections.get(name)?.snapshot()}
 export function allProjectSections(){return Object.fromEntries([...sections].map(([name,api])=>[name,api.snapshot()]))}
 export async function saveProject(includeSources=false){
@@ -18,6 +19,6 @@ export async function readProject(file){
 }
 export async function restoreProject({manifest,archive}){
  // Restore verified main analysis first; then restore feature-specific inputs/results.
- const priority=['main','raster','toc','sampleGenerator','report','mapView'];const ordered=[...priority.filter(k=>manifest.sections[k]),...Object.keys(manifest.sections).filter(k=>!priority.includes(k))];
- for(const name of ordered){const api=sections.get(name);if(!api)continue;const files={};for(const a of manifest.attachments||[])if(a.section===name){if(!archive[a.path])throw Error('A source-file attachment is missing.');files[a.role]=new File([archive[a.path]],a.name,{type:a.type})}await api.restore(manifest.sections[name],files);await new Promise(resolve=>setTimeout(resolve,0));}
+ const priority=['main','raster','toc','sampleGenerator','report','basemapView','mapView'];const ordered=[...priority.filter(k=>manifest.sections[k]),...Object.keys(manifest.sections).filter(k=>!priority.includes(k))];
+ for(const name of ordered){const needsMap=(name==='basemapView'&&manifest.sections.raster?.preview)||(name==='mapView'&&manifest.sections.basemapView?.basemap==='native');const api=needsMap?await waitForSection(name):sections.get(name);if(!api)continue;const files={};for(const a of manifest.attachments||[])if(a.section===name){if(!archive[a.path])throw Error('A source-file attachment is missing.');files[a.role]=new File([archive[a.path]],a.name,{type:a.type})}await api.restore(manifest.sections[name],files);await new Promise(resolve=>setTimeout(resolve,0));}
 }

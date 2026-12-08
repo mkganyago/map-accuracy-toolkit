@@ -1,10 +1,10 @@
-# Complete online assessment workflow — Beta 6
+# Complete online assessment workflow — Beta 7
 
 The online edition adds the following tools. The native QGIS package remains a separate release; these browser additions do not imply native feature parity.
 
 ## Inspect a classified map
 
-Open **Raster & points**, load your raster and reference points, select the reference field and coordinate systems, then extract pixel values. The map preview follows the native raster grid. Drag to pan, use the zoom buttons, filter agreement/disagreement/excluded observations and select a point to inspect raw values, reference labels, sampling status, coordinates and pixel indices. Map display is limited to the first 10,000 filtered observations; all observations remain in the audit and calculations.
+Open **Raster & points**, load your raster and reference points, select the reference field and coordinate systems, then extract pixel values. The default map overlays a reprojected raster display and transformed reference points on Esri.WorldImagery. Google Hybrid and OpenTopoMap are selectable, alongside a geographic view without tiles and an offline native-grid view. Use zoom, Pan and Fit controls on the canvas, adjust raster opacity and show/hide the class and point legend. Drag to pan, filter agreement/disagreement/excluded observations and select a point to inspect raw values, reference labels, sampling status, coordinates and pixel indices. Only the preview is reprojected; original full-resolution extraction is unchanged. Rotated rasters use geolocation arrays for display reprojection. Views outside Web Mercator or crossing the date line can use the native grid. Basemap tiles require internet and disclose the visible extent to the provider. Provider attribution is shown on the map; check imagery dates and reference independence. Basemap choices, opacity, filters, selected point and geographic extent are retained in saved projects. Map display is limited to the first 10,000 filtered observations; all observations remain in the audit and calculations.
 
 ## Declare the original sampling design
 
@@ -41,3 +41,5 @@ Supply an HTTP(S) raster/COG URL on **Raster & points**. Terrio uses byte-range 
 Run `python -m unittest discover -s backend -v`, the Pages build, `node scripts/test-spatial.mjs`, `node scripts/test-geospatial-extensions.mjs` and the independent Rasterio verifier. With a Pages preview on port 4173, run `node scripts/test-release-browser.mjs` for real browser Python, map filtering/inspection, generated sample exports, TOC uncertainty and threshold criteria, HTML/PDF exports, attached-source project restore and raster-score transfer.
 
 Methods: Olofsson et al. (2014), DOI 10.1016/j.rse.2014.02.015; Liu & Pontius (2021), DOI 10.3390/rs13193922; Efron (1979), DOI 10.1214/aos/1176344552. Software credit: Zhen Liu's original [PyTOC](https://github.com/lazygis/pytoc) package; [Terrio](https://terrio.dev/) for geospatial I/O. The original-stratum/TOC bootstrap extensions are independent SYNTHIA implementations.
+
+Basemap XYZ definitions follow [opengeos/qgis-basemaps](https://github.com/opengeos/qgis-basemaps/blob/main/qgis_basemaps.py). Mapping uses [Leaflet 1.9.4](https://leafletjs.com/reference-1.9.4.html). Run node scripts/test-basemap-projection.mjs for rotated-grid/alpha/coordinate checks and node scripts/test-basemap-browser.mjs with a Pages preview for real tiles, legend, controls and project restore; set BASEMAP_APP_URL for the hosted app.

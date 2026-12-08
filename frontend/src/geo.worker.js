@@ -1,6 +1,7 @@
 import init,{open,openUrl,transformPoints,fromGeoJSON} from 'terrio-js';
 import wasmURL from 'terrio-js/terrio_bg.wasm?url';
 import {sampleFeatures} from './spatialCore';
+import {mapPreview,projectCoordinates} from './mapOperations';
 import {rasterSummary,previewRaster,countPopulation,generateSamples} from './geoOperations';
 let runtime,raster,vector,rasterName,vectorName,remoteURL='';
 async function ready(){if(!runtime)runtime=init({module_or_path:wasmURL}).catch(e=>{runtime=null;throw e});await runtime;}
@@ -8,7 +9,9 @@ async function dataset(file){if(!file||file.size>150*1024*1024)throw Error('Sele
 function crsText(info){return info?.epsg?'EPSG:'+info.epsg:info?.wkt||'';}
 function layerInfo(layer){if(!vector)throw Error('Open the reference vector first.');const info=vector.info(),name=vector.layerNames()[layer];if(!name)throw Error('Select an existing vector layer.');const fc=vector.toGeoJSON(layer);if(fc.features.length>100000)throw Error('Use no more than 100,000 reference features.');const meta=info.layers.find(l=>l.name===name)||info.layers[layer];return {name,index:layer,count:fc.features.length,crs:crsText(meta?.crs),geometry:meta?.geometry_type,fields:[...new Set(fc.features.flatMap(f=>Object.keys(f.properties||{})))],preview:fc.features.slice(0,5).map(f=>f.properties)};}
 self.onmessage=async({data:{id,command,payload}})=>{try{await ready();let result;const progress=(done,total)=>self.postMessage({id,progress:{done,total}});
- if(command==='raster'||command==='raster-url'){
+ if(command==='map-preview')result=mapPreview(payload);
+ else if(command==='map-transform')result=projectCoordinates(payload);
+ else if(command==='raster'||command==='raster-url'){
   let next;
   if(command==='raster-url'){const url=new URL(payload.url);if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error('Enter an HTTP(S) raster URL without embedded login credentials.');next=await openUrl(url.href,{cacheSize:32*1024*1024,fetch:async(input,options)=>{const response=await fetch(input,options);const range=new Headers(options?.headers).get('range');if(range&&response.status===200)throw Error('The server ignored a byte-range request. Use a COG server with HTTP Range and CORS support.');return response;}});if(next.info().type!=='raster'){next.free();throw Error('The URL must identify a georeferenced raster.');}remoteURL=url.href;rasterName=url.href;}
   else{next=await dataset(payload.file);if(next.kind!=='raster'){next.free();throw Error('The classified map must be a raster.');}remoteURL='';rasterName=payload.file.name;}
