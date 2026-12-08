@@ -1,7 +1,7 @@
 {
   "name": "map-accuracy-toolkit",
   "private": true,
-  "version": "0.1.0-beta.5",
+  "version": "0.1.0-beta.6",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -13,6 +13,8 @@
     "tutorial:screenshots": "node ../scripts/capture-tutorial.mjs"
   },
   "dependencies": {
+    "fflate": "0.8.4",
+    "jspdf": "4.2.1",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

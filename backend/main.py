@@ -46,3 +46,16 @@ def calculate_toc(d: toc.TOCInput):
 def render_toc(d: toc.TOCPlot):
     result=toc.plot_toc(d)
     return Response(result.body,media_type=result.media_type)
+
+import assessment
+@app.post('/api/record-compute')
+def original_stratum_accuracy(d:assessment.RecordInput):return assessment.compute(d)
+@app.post('/api/record-plot')
+def original_stratum_plot(d:assessment.RecordPlot):
+    result=assessment.plot(d)
+    return Response(result.body,media_type=result.media_type)
+
+@app.post('/api/descriptive-plot')
+def descriptive_accuracy_plot(d:engine.Plot):
+    r=assessment.descriptive_plot(d)
+    return Response(r.body,media_type=r.media_type)

@@ -11,6 +11,7 @@ from typing import Literal
 import numpy as np
 from pydantic import BaseModel, Field
 from engine import HTTPException, Response, lock, plt
+from resampling import groups_for_bootstrap,draw_weights
 
 SOURCE='https://doi.org/10.3390/rs13193922'
 SOFTWARE_REFERENCE=dict(author='Zhen Liu',title='PyTOC: A Python library for generating Total Operating Characteristic (TOC) Curves.',url='https://github.com/lazygis/pytoc',licence='MIT',relationship='Original Python package; this toolkit uses an independent implementation, not a bundled PyTOC dependency.')
@@ -27,10 +28,13 @@ class Stratum(BaseModel):
 class TOCInput(CSVInput):
     reference_column: str = 'reference'
     curves: list[Curve]
-    design: Literal['srs','strat'] = 'srs'
+    design: Literal['srs','strat','census'] = 'srs'
     stratum_column: str = 'stratum'
     strata: list[Stratum] = Field(default_factory=list)
     extent: float | None = None
+    bootstrap_reps: int = Field(default=0,ge=0,le=1000)
+    seed: int = Field(default=42,ge=0)
+    block_column: str = ''
 class TOCPlot(TOCInput):
     fmt: Literal['png','jpeg'] = 'png'
     units: str = 'size units'
@@ -39,6 +43,7 @@ class TOCPlot(TOCInput):
     strata_baseline: bool = True
     stars: bool = True
     labels: bool = False
+    show_bands: bool = True
     active: int = 0
     point: int = 0
     width: float = Field(default=7,ge=4,le=16)
@@ -60,7 +65,7 @@ def read_csv(text):
         if not row: continue
         if len(row)!=len(columns): fail('CSV row %s has the wrong number of fields.'%line)
         records.append((line,dict(zip(columns,[v.strip() for v in row]))))
-    if not 2<=len(records)<=50000: fail('Use between 2 and 50,000 observations.')
+    if not 2<=len(records)<=100000: fail('Use between 2 and 100,000 observations.')
     return columns,records
 
 def inspect_csv(d):
@@ -149,17 +154,60 @@ def compute_toc(d):
     if not 0<abundance/extent<1: fail('Rescale population sizes to preserve both presence and absence numerically.')
     curves=[curve_result(np.asarray(values),reference,weights,c.direction,c.name.strip() or c.column,extent,abundance) for c,values in zip(d.curves,scores)]
     if d.design=='strat': baseline=curve_result(baseline_scores,reference,weights,'lower','Strata baseline',extent,abundance)
-    warnings=['Point estimates only: TOC and AUC sampling confidence intervals are not implemented.','Straight segments join tied-score groups; an interpolated quantity-match star may not be an attainable threshold.']
+    warnings=['Straight segments join tied-score groups; an interpolated quantity-match star may not be an attainable threshold.']
+    bootstrap=None
+    if d.bootstrap_reps and d.design=='census':fail('A complete census has no sampling uncertainty. Disable bootstrap for census TOC results.')
+    if d.bootstrap_reps:
+        if d.bootstrap_reps<100:fail('Use 100–1,000 bootstrap replicates or disable confidence intervals.')
+        ids=ids if d.design=='strat' else ['all']*n
+        populations=sizes if d.design=='strat' else {'all':extent}
+        blocks=None
+        if d.block_column:
+            if d.block_column not in columns:fail('Select an existing spatial-block column.')
+            blocks=[row[d.block_column] for _,row in records]
+        groups=groups_for_bootstrap(ids,blocks)
+        bootstrap=bootstrap_curves(curves,baseline,scores,baseline_scores if baseline else None,reference,ids,populations,groups,extent,d.bootstrap_reps,d.seed,warnings)
+    else:warnings.append('Point estimates only. Enable bootstrap to estimate TOC confidence bands and AUC intervals.')
     if d.design=='strat' and any(s['samples']<2 for s in strata): warnings.append('At least one stratum has only one observation; inspect the sampling design carefully.')
-    return dict(observations=n,design=d.design,extent=extent,abundance=abundance,prevalence=abundance/extent,strata=strata,curves=curves,strata_baseline=baseline,uniform_auc=.5,warnings=warnings,reference=SOURCE,software_reference=SOFTWARE_REFERENCE)
+    return dict(observations=n,design=d.design,extent=extent,abundance=abundance,prevalence=abundance/extent,strata=strata,curves=curves,strata_baseline=baseline,uniform_auc=.5,warnings=warnings,reference=SOURCE,software_reference=SOFTWARE_REFERENCE,bootstrap=bootstrap)
+
+def bootstrap_curves(curves,baseline,scores,baseline_scores,reference,strata,populations,groups,extent,reps,seed,warnings):
+    targets=list(curves)+([baseline] if baseline else [])
+    values=list(scores)+([baseline_scores] if baseline else [])
+    cached=[]
+    for c,s in zip(targets,values):
+        s=np.asarray(s);order=np.argsort(s if c['direction']=='lower' else -s,kind='stable');v=s[order]
+        end=np.r_[np.flatnonzero(v[1:]!=v[:-1]),len(order)-1]
+        cached.append((order,end))
+    grid=np.linspace(0,1,101);areas=[[] for _ in targets];bands=[[] for _ in targets];rng=np.random.default_rng(seed)
+    for _ in range(reps):
+        weights=draw_weights(rng,groups,populations,len(reference));p=float(np.sum(weights*reference));q=p/extent
+        for j,(order,end) in enumerate(cached):
+            x=np.r_[0,np.cumsum(weights[order])[end]]/extent
+            y=np.r_[0,np.cumsum((weights*reference)[order])[end]]/extent
+            x[-1]=1;y[-1]=q
+            bands[j].append(np.interp(grid,x,y))
+            if 0<q<1:
+                integral=float(np.sum(np.diff(x)*(y[1:]+y[:-1])/2))
+                areas[j].append(float(np.clip((integral-q*q/2)/(q*(1-q)),0,1)))
+    for c,a,b in zip(targets,areas,bands):
+        lo,hi=np.percentile(b,[2.5,97.5],axis=0)
+        c['band']=dict(diagnosed_fraction=grid.tolist(),lower_hits_fraction=lo.tolist(),upper_hits_fraction=hi.tolist())
+        c['auc_ci']=np.percentile(a,[2.5,97.5]).tolist() if len(a)>=max(50,reps//2) else None
+        c['valid_auc_replicates']=len(a)
+        if len(a)<reps:warnings.append(c['name']+': '+str(reps-len(a))+' bootstrap replicates had only one reference class; these are omitted from the AUC interval, but retained for curve bands.')
+    method='spatial-block bootstrap within sampling strata' if any(len(units)<len(ids) for _,ids,units in groups) else 'paired-observation bootstrap within sampling strata'
+    warnings.append('95% pointwise percentile bands (not simultaneous bands) and AUC intervals use '+method+'. Population sizes are held fixed; no finite-population correction is applied. Bands can cross the estimated-abundance parallelogram because reference abundance varies across replicates. Threshold tuning on these observations requires independent validation.')
+    return dict(replicates=reps,seed=seed,method=method,confidence=.95)
 
 def plot_toc(d):
     r=compute_toc(d);e=r['extent'];p=r['abundance'];scale=100/e if d.percent else 1
+    ymax=max([p]+[max(c['band']['upper_hits_fraction'])*e for c in r['curves'] if d.show_bands and c.get('band')])
     with lock,plt.rc_context({'font.size':10,'axes.spines.top':False,'axes.spines.right':False}):
         fig,ax=plt.subplots(figsize=(d.width,d.height),layout='constrained')
         x=np.array([0,p,e-p,e]);x=np.unique(np.sort(x))
         lower=np.maximum(0,x-(e-p));upper=np.minimum(x,p)
-        ax.fill_between(x*scale,upper*scale,p*scale,color='#e9e4df')
+        ax.fill_between(x*scale,upper*scale,ymax*scale,color='#e9e4df')
         ax.fill_between(x*scale,0,lower*scale,color='#e9e4df')
         ax.plot(x*scale,lower*scale,color='#806c5c',lw=.8)
         ax.plot(x*scale,upper*scale,color='#806c5c',lw=.8)
@@ -169,7 +217,11 @@ def plot_toc(d):
         if d.strata_baseline and r['strata_baseline']: all_curves.append((r['strata_baseline'],'#35271f',':'))
         for c,color,style in all_curves:
             pts=c['points'];xx=np.array([v['diagnosed'] for v in pts])*scale;yy=np.array([v['hits'] for v in pts])*scale
-            ax.plot(xx,yy,style,color=color,lw=1.8,label='%s (AUC %.4f)'%(c['name'],c['auc']))
+            label='%s (AUC %.4f)'%(c['name'],c['auc'])
+            if c.get('auc_ci'):label+=' [%.4f, %.4f]'%tuple(c['auc_ci'])
+            if d.show_bands and c.get('band'):
+                band=c['band'];ax.fill_between(np.asarray(band['diagnosed_fraction'])*e*scale,np.asarray(band['lower_hits_fraction'])*e*scale,np.asarray(band['upper_hits_fraction'])*e*scale,color=color,alpha=.13)
+            ax.plot(xx,yy,style,color=color,lw=1.8,label=label)
             if len(pts)<=100: ax.plot(xx,yy,'.',color=color,ms=3)
             if d.stars: ax.plot(p*scale,c['quantity_match']['hits']*scale,'*',color='#b12932',ms=10,clip_on=False)
             if d.labels:
@@ -179,11 +231,11 @@ def plot_toc(d):
         pts=r['curves'][d.active]['points']
         if not 0<=d.point<len(pts): fail('Select a valid threshold rank.')
         selected=pts[d.point];ax.plot(selected['diagnosed']*scale,selected['hits']*scale,'o',mfc='white',mec=colors[d.active],ms=7,zorder=6)
-        ax.set_xlim(0,e*scale);ax.set_ylim(0,p*scale);ax.set_box_aspect(1)
+        ax.set_xlim(0,e*scale);ax.set_ylim(0,ymax*scale);ax.set_box_aspect(1)
         units='% of extent' if d.percent else d.units[:80]
         ax.set_xlabel('Diagnosed presence (Hits + False alarms)\n'+units,fontsize=9 if d.width<6 else 10);ax.set_ylabel('Hits ('+units+')')
         ax.set_title('Total Operating Characteristic',loc='left',weight='bold');ax.grid(alpha=.15);ax.set_axisbelow(True)
         ax.legend(loc='upper left',fontsize=8,framealpha=.9)
-        fig.supxlabel('Liu & Pontius (2021) · doi:10.3390/rs13193922\nOriginal Python package: PyTOC · github.com/lazygis/pytoc\nPoint estimates; quantity-match stars can be interpolated.',fontsize=7.5)
+        fig.supxlabel('Liu & Pontius (2021) · doi:10.3390/rs13193922\nOriginal Python package: PyTOC · github.com/lazygis/pytoc\nPointwise bootstrap bands when enabled; quantity-match stars can be interpolated.',fontsize=7.5)
         buf=io.BytesIO();fig.savefig(buf,format=d.fmt,dpi=300,facecolor='white');plt.close(fig)
         return Response(buf.getvalue(),media_type='image/png' if d.fmt=='png' else 'image/jpeg',headers={})

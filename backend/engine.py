@@ -139,17 +139,17 @@ def compare(d:Records):
     for _ in range(d.reps):
         idx=np.concatenate([groups[j] for j in rng.integers(len(groups),size=len(groups))]) if blocks else rng.integers(len(rs),size=len(rs));draw.append(a[idx].mean());delta.append(a[idx].mean()-b[idx].mean())
     out.update(method='Spatial block bootstrap' if blocks else 'Paired sample bootstrap',model_a_ci=np.percentile(draw,[2.5,97.5]),difference_ci=np.percentile(delta,[2.5,97.5]) if paired else None);return clean(out)
-def draw_accuracy_profile(d, ax, colors):
+def draw_accuracy_profile(d, ax, colors, analysis=None):
     """Grouped estimates with optional exact CI endpoints at each bar's y position.
 
     CI whiskers are centred on the interval midpoint, not forced to include the
     estimate: a percentile interval need not contain the original F1 estimate.
     """
     if d.show_intervals:
-        result=compute(Data(**d.model_dump()))
+        result=analysis if analysis is not None else compute(Data(**d.model_dump()))
         cls=result['class_metrics']; intervals=result['class_ci']
     else:
-        m,w=validate(d); cls=metrics(m,w,d.mode)[3]; intervals={}
+        m,w=validate(d); cls=analysis['class_metrics'] if analysis is not None else metrics(m,w,d.mode)[3]; intervals={}
     y=np.arange(len(d.names)); h=.25
     for j,key in enumerate(['User accuracy','Producer accuracy','F1']):
         values=np.asarray(cls[key],dtype=float)*100
@@ -167,7 +167,9 @@ def draw_accuracy_profile(d, ax, colors):
     ax.set_yticks(y); ax.set_yticklabels(d.names); ax.invert_yaxis(); ax.set_xlim(0,100)
     xlabel='Accuracy (%)'
     if d.show_intervals:
-        if d.reps:
+        if analysis is not None:
+            xlabel+='\n95% CI: '+analysis.get('interval_method','sampling intervals') if analysis.get('class_ci') else '\nConfidence intervals unavailable for this sampling design.'
+        elif d.reps:
             xlabel+='\n95% CI: UA/PA analytical; F1 bootstrap.' if d.width>=5 else '\n95% CI: UA/PA analytical;\nF1 bootstrap.'
         else:
             xlabel+='\n95% CI: UA/PA; F1 CI requires bootstrap.' if d.width>=5 else '\n95% CI: UA/PA.\nF1 CI requires bootstrap.'
@@ -175,9 +177,11 @@ def draw_accuracy_profile(d, ax, colors):
     ax.legend(loc='lower left',bbox_to_anchor=(0,1.02),ncol=3,frameon=False,fontsize=max(6,d.font-2))
     ax.grid(axis='x',alpha=.2); ax.set_axisbelow(True)
 
-def plot(d:Plot):
+def plot(d:Plot, analysis=None):
     if d.fmt not in ['png','jpeg'] or not 3<=d.width<=16 or not 3<=d.height<=16 or not 6<=d.font<=24 or d.palette not in plt.colormaps():raise HTTPException(400,'Invalid plot settings.')
-    m,w=validate(d);p,R,C,cl,g=metrics(m,w,d.mode);names=d.names;f=min(max(d.focus,0),len(names)-1);other=[i for i in range(len(names)) if i!=f];diag=p.diagonal();gain=C-diag;loss=R-diag;temporal=d.mode=='change';
+    m,w=validate(d);p,R,C,cl,g=metrics(m,w,d.mode);
+    if analysis is not None:p=np.asarray(analysis['matrix'],float);R=p.sum(1);C=p.sum(0);cl=analysis['class_metrics'];g=analysis['overall']
+    names=d.names;f=min(max(d.focus,0),len(names)-1);other=[i for i in range(len(names)) if i!=f];diag=p.diagonal();gain=C-diag;loss=R-diag;temporal=d.mode=='change';
     accuracy_only=['accuracy','intervals','area','sources','category_sources'];change_only=['gainloss','gain_uniform','loss_uniform','transition']
     if (temporal and d.chart in accuracy_only) or (not temporal and d.chart in change_only):raise HTTPException(400,'Chart incompatible with analysis mode.')
     with lock,plt.rc_context({'font.size':d.font,'axes.spines.top':False,'axes.spines.right':False,'figure.facecolor':'white'}):
@@ -189,14 +193,14 @@ def plot(d:Plot):
             ax.set_yticks(y,labels);ax.invert_yaxis();ax.set_xlabel('Percent (%)');ax.legend(loc='best',fontsize='small',frameon=False);ax.grid(axis='x',alpha=.2);ax.set_axisbelow(True)
         key=d.chart
         if key=='heatmap':
-            a=np.divide(m,m.sum(1)[:,None],out=np.zeros_like(m),where=m.sum(1)[:,None]>0)*100;im=ax.imshow(a,cmap='viridis' if d.palette in ['tab10','tab20','Set2','Dark2','Paired','colorblind'] else d.palette,vmin=0,vmax=100);ax.set_xticks(range(len(names)),names,rotation=40,ha='right');ax.set_yticks(range(len(names)),names);ax.set_xlabel('Time 2' if temporal else 'Reference class');ax.set_ylabel('Time 1' if temporal else 'Mapped class');fig.colorbar(im,ax=ax,label='Row percentage (%)');
+            source=p if analysis is not None else m;a=np.divide(source,source.sum(1)[:,None],out=np.zeros_like(source),where=source.sum(1)[:,None]>0)*100;im=ax.imshow(a,cmap='viridis' if d.palette in ['tab10','tab20','Set2','Dark2','Paired','colorblind'] else d.palette,vmin=0,vmax=100);ax.set_xticks(range(len(names)),names,rotation=40,ha='right');ax.set_yticks(range(len(names)),names);ax.set_xlabel('Time 2' if temporal else 'Reference class');ax.set_ylabel('Time 1' if temporal else 'Mapped class');fig.colorbar(im,ax=ax,label='Row percentage (%)');
             if len(names)<=15:
                 for i in range(len(names)):
                     for j in range(len(names)):ax.text(j,i,f'{a[i,j]:.1f}',ha='center',va='center',color='black' if np.dot(im.cmap(im.norm(a[i,j]))[:3],[.2126,.7152,.0722])>.48 else 'white',fontsize=max(6,d.font-1))
         elif key=='components':bars(['Overall'],[(k,[g[k]]) for k in ['Quantity','Exchange','Shift']],True)
         elif key=='category_components':bars(names,[(k,cl[k]) for k in ['Quantity','Exchange','Shift']],True)
         elif key=='component_intensity':bars(names,[(k,cl[k]) for k in ['Quantity intensity','Exchange intensity','Shift intensity']],True)
-        elif key=='accuracy':draw_accuracy_profile(d,ax,colors)
+        elif key=='accuracy':draw_accuracy_profile(d,ax,colors,analysis)
         elif key=='area':bars(names,[('Mapped',R),('Adjusted',C)])
         elif key=='sources':bars(['Commission','Omission'],[(name,[loss[i],gain[i]]) for i,name in enumerate(names)],True)
         elif key=='category_sources':bars(names,[('Omission',gain),('Agreement',diag),('Commission',loss)],True)
@@ -206,9 +210,9 @@ def plot(d:Plot):
         elif key=='loss_uniform':bars([names[i] for i in other],[('Observed',p[f,other]),('Uniform loss',div(loss[f]*C[other],1-C[f]))])
         elif key=='transition':bars([names[i] for i in other],[('Observed',div(p[other,f],R[other])),('Uniform',np.repeat(div(gain[f],1-R[f]),len(other)))])
         elif key=='intervals':
-            result=compute(Data(**{**d.model_dump(),'reps':0}));y=np.arange(len(names));
+            result=analysis if analysis is not None else compute(Data(**{**d.model_dump(),'reps':0}));y=np.arange(len(names));
             for j,k in enumerate(['User accuracy','Producer accuracy']):
                 v=np.array(cl[k],float);ci=np.array(result['class_ci'][k],float);ax.errorbar(v*100,y+(j-.5)*.22,xerr=np.maximum(0,np.array([v-ci[:,0],ci[:,1]-v])*100),fmt='o',capsize=3,label=k,color=colors[j]);
             ax.set_yticks(y,names);ax.invert_yaxis();ax.set_xlim(0,100);ax.set_xlabel('Accuracy (%) · 95% CI');ax.legend(frameon=False);ax.grid(axis='x',alpha=.2)
         else:plt.close(fig);raise HTTPException(400,'Unknown figure')
-        ax.set_title(('Accuracy profile'+(' · 95% CI' if d.show_intervals else '') if key=='accuracy' else key.replace('_',' ').capitalize()) + (f' · {names[f]}' if key in ['transition','gain_uniform','loss_uniform'] else ''),loc='left',weight='bold',pad=32 if key=='accuracy' else 6);buf=io.BytesIO();fig.savefig(buf,format=d.fmt,dpi=300,facecolor='white');plt.close(fig);return Response(buf.getvalue(),media_type='image/png' if d.fmt=='png' else 'image/jpeg',headers={'Content-Disposition':f'inline; filename="{key}_300dpi.{"jpg" if d.fmt=="jpeg" else "png"}"'})
+        ax.set_title(('Accuracy profile'+(' · 95% CI' if d.show_intervals and (analysis is None or analysis.get('class_ci')) else '') if key=='accuracy' else key.replace('_',' ').capitalize()) + (f' · {names[f]}' if key in ['transition','gain_uniform','loss_uniform'] else ''),loc='left',weight='bold',pad=32 if key=='accuracy' else 6);buf=io.BytesIO();fig.savefig(buf,format=d.fmt,dpi=300,facecolor='white');plt.close(fig);return Response(buf.getvalue(),media_type='image/png' if d.fmt=='png' else 'image/jpeg',headers={'Content-Disposition':f'inline; filename="{key}_300dpi.{"jpg" if d.fmt=="jpeg" else "png"}"'})

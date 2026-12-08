@@ -16,7 +16,7 @@ Duplicate pixel locations are counted and retained as separate observations, not
 
 ## Supported formats and bounds
 
-The actual format reader is Terrio's full WASM module, not a filename-to-GeoJSON substitute. Tested end-to-end with GeoTIFF, GeoJSON, GeoPackage, zipped Shapefile, FlatGeobuf and GeoParquet. The browser reader also supports JPEG 2000, ASCII grids, KML/GPX and further formats subject to [Terrio's WASM limitations](https://terrio.dev/javascript/). Only point geometries and affine-georeferenced categorical bands are valid inputs to this sampling workflow. Sidecar-dependent rasters should be exported to self-contained GeoTIFF first; a Shapefile upload must be one ZIP containing its components. Raster containers requiring separate subdataset selection are not implemented.
+The actual format reader is Terrio's full WASM module, not a filename-to-GeoJSON substitute. Tested end-to-end with GeoTIFF, GeoJSON, GeoPackage, zipped Shapefile, FlatGeobuf and GeoParquet. The browser reader also supports JPEG 2000, ASCII grids, KML/GPX and further formats subject to [Terrio's WASM limitations](https://terrio.dev/javascript/). Only point geometries and affine-georeferenced rasters are valid inputs. Choose categorical bands for a confusion matrix or continuous bands for TOC scores. Sidecar-dependent rasters should be exported to self-contained GeoTIFF first; a Shapefile upload must be one ZIP containing its components. Raster containers requiring separate subdataset selection are not implemented.
 
 Limits: 150 MB per uploaded file, 100,000 vector features, 100 distinct raw map codes and reference values, and 100 final matrix classes. The matrix engine requires at least two classes, while paired CSV and audit downloads can still be useful with one. Very large compressed datasets can exceed browser/WASM memory despite a small upload size; reduce them to the relevant region first. Unsupported or corrupt files produce reader errors. GeoPackage layers are selected explicitly; each selected layer's CRS is respected. Three-dimensional points use their horizontal x/y coordinates; heights are not sampled.
 
@@ -25,9 +25,9 @@ Limits: 150 MB per uploaded file, 100,000 vector features, 100 distinct raw map 
 - `map_accuracy_paired_samples.csv`: `map_class,ref_class` plus source ID, original x/y, transformed raster x/y, pixel column/row, raw map value and original reference value. Compatible with the toolkit's paired-record importer.
 - `map_accuracy_matrix.csv`: labelled square count matrix, map rows and reference columns.
 - `sampling_audit.csv`: one row for every source feature, including excluded features and reasons.
-- `spatial_provenance.json`: reader version, source filenames/layer, selected band and reference field, CRS definitions, affine metadata, NoData override, totals and class crosswalks. Matrix-source provenance is retained with the populated matrix until its inputs/settings are changed.
+- `data_sources_and_processing_history.json`: reader version, source filenames/layer, selected band and reference field, CRS definitions, affine metadata, NoData override, totals and class crosswalks. Source details are retained with the populated matrix; later input changes are recorded in its processing history.
 
-CSV exports retain numeric/string source labels. A spatial provenance download does not contain the source raster/vector bytes; retain the originals for reproducibility.
+CSV exports retain numeric/string source labels. The data sources and processing history download does not contain the source raster/vector bytes; retain the originals for reproducibility.
 
 ## Public example and attribution
 
