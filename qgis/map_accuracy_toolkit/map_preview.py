@@ -4,7 +4,7 @@ import math
 from qgis.PyQt.QtCore import Qt, QEvent, QTimer
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
-    QPushButton, QSlider, QCheckBox, QFrame, QProgressDialog, QApplication)
+    QPushButton, QSlider, QCheckBox, QFrame, QProgressDialog, QApplication, QScrollArea)
 from qgis.core import (QgsMapLayerStore, QgsProject, QgsRasterLayer, QgsVectorLayer,
     QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsRectangle, QgsPointXY,
     QgsFeature, QgsGeometry, QgsMarkerSymbol, QgsRendererCategory,
@@ -64,7 +64,9 @@ class MapPreview(QWidget):
         self.pan_button = self.control('Pan','Drag to pan',self.activate_pan,controls); self.pan_button.setCheckable(True); self.pan_button.setChecked(True)
         self.inspect_button = self.control('Inspect','Inspect a reference point',self.activate_inspect,controls); self.inspect_button.setCheckable(True)
         self.fit_button = self.control('Fit','Fit raster and points',self.fit,controls)
-        self.legend = QLabel(self.canvas.viewport()); self.legend.setTextFormat(Qt.RichText); self.legend.setWordWrap(True)
+        self.legend_panel=QScrollArea(self.canvas.viewport()); self.legend_panel.setWidgetResizable(True); self.legend_panel.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.legend = QLabel(); self.legend.setTextFormat(Qt.RichText); self.legend.setWordWrap(True); self.legend.setAlignment(Qt.AlignTop|Qt.AlignLeft)
+        self.legend_panel.setWidget(self.legend)
         self.legend.setStyleSheet('background:#fffdf9;color:#35271f;border:1px solid #cdbda9;border-radius:5px;padding:8px')
         self.attribution = QLabel(self.canvas.viewport()); self.attribution.setWordWrap(True)
         self.attribution.setStyleSheet('background:#fffdf9;color:#35271f;padding:3px;font-size:9px')
@@ -75,7 +77,7 @@ class MapPreview(QWidget):
         self.canvas.viewport().installEventFilter(self)
         self.basemap.currentIndexChanged.connect(self.change_basemap)
         self.opacity.valueChanged.connect(self.change_opacity)
-        self.show_legend.toggled.connect(self.legend.setVisible)
+        self.show_legend.toggled.connect(self.set_legend_visible)
         QgsProject.instance().layersWillBeRemoved.connect(self.layers_removed)
         self.position_overlays()
 
@@ -90,7 +92,7 @@ class MapPreview(QWidget):
 
     def control(self, text, tip, slot, layout):
         button = QPushButton(text); button.setToolTip(tip); button.setAccessibleName(tip)
-        button.setFixedWidth(65); button.clicked.connect(slot); layout.addWidget(button); return button
+        button.setFixedWidth(78); button.clicked.connect(slot); layout.addWidget(button); return button
 
     def eventFilter(self, obj, event):
         if obj is self.canvas.viewport() and event.type() in (QEvent.Resize,QEvent.Show):
@@ -103,8 +105,9 @@ class MapPreview(QWidget):
     def position_overlays(self):
         width=self.canvas.viewport().width(); height=self.canvas.viewport().height()
         self.controls.adjustSize(); self.controls.move(8,8); self.controls.raise_()
-        self.legend.setFixedWidth(min(255,max(135,width//3))); self.legend.adjustSize()
-        self.legend.move(max(5,width-self.legend.width()-8),max(8,height-self.legend.height()-40)); self.legend.raise_()
+        legend_width=min(255,max(135,width//3)); self.legend_panel.setFixedSize(legend_width,min(300,max(120,height-55)))
+        self.legend.setFixedWidth(legend_width-25); self.legend.setMinimumHeight(max(100,self.legend.heightForWidth(legend_width-25)))
+        self.legend_panel.move(max(5,width-legend_width-8),max(8,height-self.legend_panel.height()-40)); self.legend_panel.raise_()
         self.attribution.setFixedWidth(max(100,width-15)); self.attribution.adjustSize()
         self.attribution.move(5,max(0,height-self.attribution.height()-4)); self.attribution.raise_()
 
@@ -213,17 +216,20 @@ class MapPreview(QWidget):
         if self.raster is not None:
             self.raster.renderer().setOpacity(value/100.); self.raster.triggerRepaint(); self.canvas.refresh()
 
+    def set_legend_visible(self, visible):
+        self.legend.setVisible(visible); self.legend_panel.setVisible(visible)
+
     def update_legend(self):
-        rows=['<b>Map classes / raster renderer</b>']
+        rows=['<b>Reference points</b>']
+        rows.extend('<span style="color:'+color+'">●</span> '+name.capitalize() for name,color in COLORS)
+        rows.append('<br><b>Map classes / raster renderer</b>')
         if self.raster is not None:
             items=self.raster.renderer().legendSymbologyItems()
-            for label,color in items[:8]:
+            for label,color in items[:100]:
                 rows.append('<span style="color:'+color.name()+'">■</span> '+html.escape(str(label)))
-            if len(items)>8: rows.append('First 8 legend entries shown.')
+            if len(items)>100: rows.append('First 100 renderer entries shown.')
             if not items: rows.append(html.escape(self.raster.name()))
-        rows.append('<b>Reference points</b>')
-        rows.extend('<span style="color:'+color+'">●</span> '+name.capitalize() for name,color in COLORS)
-        self.legend.setText('<br>'.join(rows)); self.legend.setVisible(self.show_legend.isChecked()); self.position_overlays()
+        self.legend.setText('<br>'.join(rows)); self.set_legend_visible(self.show_legend.isChecked()); self.position_overlays()
 
     def fit(self):
         extent=None
@@ -259,7 +265,7 @@ class MapPreview(QWidget):
                 if d<=distance: best=feature; distance=d
             if best is None: self.details.setText('No reference point within 12 display pixels. Zoom in and click nearer to a point.'); return
             self.points.selectByIds([best.id()])
-            self.details.setText('Point '+best['source_id']+' · '+best['status']+' · Map value: '+best['map_value']+' · Reference: '+best['reference']+(' · '+best['reason'] if best['reason'] else ''))
+            self.details.setText('Point '+_value(best,'source_id')+' · '+_value(best,'status')+' · Map value: '+(_value(best,'map_value') or '—')+' · Reference: '+(_value(best,'reference') or '—')+(' · '+_value(best,'reason') if _value(best,'reason') else ''))
         except Exception as error: self.details.setText('Could not inspect the point: '+str(error))
 
     def snapshot(self):

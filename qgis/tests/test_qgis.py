@@ -165,6 +165,7 @@ class QgisTests(unittest.TestCase):
         self.assertLess(preview.canvas.extent().width(),width)
         preview.activate_inspect(); preview.inspect_point(QgsPointXY(.5,1.5))
         self.assertIn('Map value: 1',preview.details.text())
+        preview.inspect_point(QgsPointXY(1.5,.5)); self.assertIn('excluded',preview.details.text()); self.assertNotIn('Could not',preview.details.text())
         self.assertIn('Reference points',preview.legend.text())
         preview.show_legend.setChecked(False); self.assertTrue(preview.legend.isHidden())
         preview.show_legend.setChecked(True); preview.activate_pan()
