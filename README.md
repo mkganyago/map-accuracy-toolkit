@@ -93,3 +93,7 @@ The **TOC curves** page compares continuous indices against binary reference obs
 TOC software credit: Zhen Liu, [PyTOC: A Python library for generating Total Operating Characteristic (TOC) Curves](https://github.com/lazygis/pytoc), MIT licence. The online toolkit independently implements the calculations and acknowledges PyTOC as the original Python package.
 
 The online Beta displays a [development disclaimer and limitation of liability](docs/DISCLAIMER.md), including mandatory independent validation of outputs and a reservation of rights and liabilities that applicable law does not permit to be excluded. The canonical notice is `frontend/src/disclaimer.json`; `npm run build:pages --prefix frontend` synchronises the documentation and downloadable text.
+
+### Raster + reference points (online Beta)
+
+Use **Raster & points** to open a classified raster and labelled point vector with [Terrio](https://terrio.dev/), extract full-resolution pixel classes, review exclusions and match class labels. Download compatible paired/matrix CSV, a complete point audit and provenance, or populate the current confusion matrix and calculate accuracy directly. Includes a 500-point [SMByC / AcATaMa Tinigua teaching example](https://github.com/SMByC/AcATaMa/tree/main/examples), clearly labelled as demonstration data. [Formats, methods, source derivation, limits and tests](docs/RASTER_POINTS.md).

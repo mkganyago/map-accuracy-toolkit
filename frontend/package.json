@@ -1,21 +1,22 @@
 {
   "name": "map-accuracy-toolkit",
   "private": true,
-  "version": "0.1.0-beta.4",
+  "version": "0.1.0-beta.5",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
-    "predev": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs && node ../scripts/sync-disclaimer.mjs",
-    "prebuild": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs && node ../scripts/sync-disclaimer.mjs",
+    "predev": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs && node ../scripts/sync-disclaimer.mjs && node ../scripts/sync-terrio-notices.mjs",
+    "prebuild": "node ../scripts/sync-branding.mjs && node ../scripts/sync-engine.mjs && node ../scripts/sync-disclaimer.mjs && node ../scripts/sync-terrio-notices.mjs",
     "build:pages": "VITE_ENGINE=browser npm run build",
     "tutorial:screenshots": "node ../scripts/capture-tutorial.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "terrio-js": "0.12.0"
   },
   "devDependencies": {
     "playwright": "^1.65.2",

@@ -1,0 +1,15 @@
+{
+  "source": "https://github.com/SMByC/AcATaMa/tree/bdee35630c40ede2b548258cf72e80f8b08c195b/examples",
+  "documentation": "https://smbyc.github.io/AcATaMa/install_and_example.html",
+  "licence": "GPL-3.0",
+  "description": "Tinigua National Natural Park, Colombia: 2019\u20132020 forest-change teaching example. Upstream identifies these as demonstration, not official/real data.",
+  "derivation": "Original simple sampling.gpkg joined to source-config.yaml samples.sample_id = point id; label_id resolves through labeling_buttons to thematic_class and name. Point geometries unchanged. ref_class and ref_label columns added.",
+  "sampling": "500 simple random points. This app samples one containing pixel; upstream labels use a 3\u00d73-pixel interpretation unit, so results need not reproduce upstream reports.",
+  "original_reference_sha256": "ad29b2345fa52adfef07965950bae0fd40d33cd41578783a3803a48fef5f2190",
+  "files": {
+    "classified.tif": "b7960b11da6c90b735f77f321a814ae82d590e3ff577b2d6931a7cd97422914d",
+    "reference.gpkg": "4aaea27125f86e43c453ad6a5897696f1f001d4c9fae1c9b4ab61eb243e3e450",
+    "source-config.yaml": "b959e2eb3014b9cdadbcb77312df9b046597b509cd41bd2cbe6516f27403ab07"
+  },
+  "upstream_commit": "bdee35630c40ede2b548258cf72e80f8b08c195b"
+}
