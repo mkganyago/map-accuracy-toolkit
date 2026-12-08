@@ -1,10 +1,10 @@
 # Map Accuracy Toolkit for QGIS 3.4
 
-Native offline companion to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). Rebranded **Beta 0.1.2 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
+Native companion with offline calculations and optional online basemaps to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). **Beta 0.1.3 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
 
 ## Install
 
-1. Download `map_accuracy_toolkit-0.1.2-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
+1. Download `map_accuracy_toolkit-0.1.3-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Select that ZIP and install. Enable **Map Accuracy Toolkit** if needed.
 4. Use **Plugins → Map Accuracy Toolkit → Map Accuracy Toolkit**, or the toolbar layers icon.
@@ -60,3 +60,14 @@ Same core formulas as the web toolkit. Rows are map/T1 labels and columns refere
 ## Development
 
 `python3 scripts/build_qgis_plugin.py` regenerates the bundled scientific engine and metric help from the owning web/backend sources, validates Python 3.6 syntax and builds the ZIP plus SHA256 checksum. Scientific code changes must be made in `backend/engine.py` and regenerated, not edited only in the bundled copy. The build substitutes plain models, an object-oriented Agg plotting adapter and compatibility calls for old Matplotlib; formulas remain shared. Tests compare the plugin outputs to the backend and exercise real QGIS layer/raster imports and the native UI.
+
+
+## Map preview and basemaps
+
+Choose the classified raster, reference point layer, reference class field and band on **Data & matrix → Raster at reference points**, then open **Map preview**. Use **Update preview from selected layers** after changing inputs. Choose Esri.WorldImagery, Google Hybrid or OpenTopoMap; **None — native raster grid (offline)** avoids tile requests. The on-canvas **+**, **−**, **Pan**, **Inspect** and **Fit** controls navigate the map. Inspect selects a nearby preview point and displays its original ID, map value, reference label and status.
+
+The legend follows the private raster renderer and shows agreement (teal), disagreement (red) and excluded points (grey). Up to eight raster legend entries and the first 10,000 source features are displayed. Missing or non-point geometries cannot be drawn. This limit affects the preview only; matrix sampling still uses all selected input observations. Map codes and reference labels must match; this native release does not infer a crosswalk.
+
+Raster opacity and display reprojection apply to private clones, preserving source styling and the QGIS layer list. For a selected band different from the source renderer, the preview uses a grayscale stretch based on sampled display statistics. QGIS performs on-the-fly CRS transformation; calculations continue to sample the original full-resolution raster.
+
+**Save session** retains the chosen basemap, opacity, legend setting, extent, source layer IDs, reference field and band. Reopen the same QGIS project/source layers before loading the session; the session does not embed source data or basemap tiles. Basemap imagery requires internet, reveals the visible extent to the provider and may differ in date from your reference observations. Provider credits are shown on the canvas. Definitions follow [opengeos/qgis-basemaps](https://github.com/opengeos/qgis-basemaps).

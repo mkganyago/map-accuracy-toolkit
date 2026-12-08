@@ -82,7 +82,7 @@ Install through **Plugins → Manage and Install Plugins → Install from ZIP** 
 
 Build with `python3 scripts/build_qgis_plugin.py`. The scientific engine and metric definitions are generated from the same sources used by the web app. Python 3.6 syntax, numerical parity, all 19 figure variants and ZIP structure are checked, with additional native tests in the official QGIS 3.4 image and a newer QGIS 3 runtime. Plugin code is GPL-3.0-or-later; the shared scientific source retains its original MIT notice.
 
-The web and native QGIS Beta editions share the approved logo, teal/terracotta identity and SYNTHIA contact address. The current rebranded plugin is `qgis/releases/map_accuracy_toolkit-0.1.2-beta.zip`; `map_accuracy_toolkit-latest.zip` is a stable download alias. Shared source branding assets are in `branding/`.
+The web and native QGIS Beta editions share the approved logo, teal/terracotta identity and SYNTHIA contact address. The current rebranded plugin is `qgis/releases/map_accuracy_toolkit-0.1.3-beta.zip`; `map_accuracy_toolkit-latest.zip` is a stable download alias. Shared source branding assets are in `branding/`.
 
 Accuracy profile includes an optional **Show 95% confidence intervals** checkbox in both editions. The plot overlays analytical user/producer intervals and bootstrap F1 intervals when bootstrap is enabled; undefined intervals are omitted. The former separate confidence-interval figure is no longer listed in the UI. The legacy `intervals` plot API remains available for older clients.
 
@@ -99,3 +99,5 @@ The online Beta displays a [development disclaimer and limitation of liability](
 Use **Raster & points** to open a classified raster and labelled point vector with [Terrio](https://terrio.dev/), extract full-resolution pixel classes, review exclusions and match class labels. Download compatible paired/matrix CSV, a complete point audit and data sources and processing history, or populate the current confusion matrix and calculate accuracy directly. Includes a 500-point [SMByC / AcATaMa Tinigua teaching example](https://github.com/SMByC/AcATaMa/tree/main/examples), clearly labelled as demonstration data. [Formats, methods, source derivation, limits and tests](docs/RASTER_POINTS.md).
 
 See [Complete online assessment workflow — Beta 7](docs/ASSESSMENT_WORKFLOW.md) for map inspection, original-stratum estimates, saved projects, reports, raster-score TOC, uncertainty, sample generation and remote COG access.
+
+QGIS Beta 0.1.3 adds a native map-preview tab with Esri.WorldImagery, Google Hybrid and OpenTopoMap, an offline native-grid option, raster opacity, class/point legends and on-canvas Zoom, Pan, Inspect and Fit controls. See the plugin README for source selection and session restoration.

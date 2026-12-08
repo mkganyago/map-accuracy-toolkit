@@ -19,6 +19,7 @@ from . import engine
 from .records import load_pairs, load_matrix, metric_rows, write_csv
 from .report import html_report
 from .layers import attribute_records, raster_records
+from .map_preview import MapPreview
 from .branding import BRAND, CONTACT, CONTACT_URL, RELEASE, VERSION
 
 ROOT = Path(__file__).resolve().parent
@@ -91,7 +92,7 @@ class AccuracyDialog(QDialog):
             row,col=divmod(index,3);settings.addWidget(QLabel(label),row,col*2);settings.addWidget(widget,row,col*2+1)
         layout.addLayout(settings)
         self.tabs = QTabWidget(); layout.addWidget(self.tabs,1)
-        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._help_tab()
+        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._map_tab(); self._help_tab()
         bottom = QHBoxLayout()
         self.status = QLabel('Load data and run analysis.'); self.status.setWordWrap(True)
         self.progress = QProgressBar(); self.progress.setRange(0,0); self.progress.setMaximumWidth(110); self.progress.hide()
@@ -219,6 +220,13 @@ class AccuracyDialog(QDialog):
         layout.addLayout(row)
         support=QLabel('Contact SYNTHIA: <a href="'+CONTACT_URL+'">'+CONTACT+'</a>');support.setOpenExternalLinks(True);layout.addWidget(support)
         self.tabs.addTab(page,'Tutorial && references')
+
+    def _map_tab(self):
+        self.map_preview=MapPreview(lambda:(self.raster.currentLayer(),self.points.currentLayer(),self.raster_ref.currentField(),self.band.value(),self.raster_selected.isChecked()),self)
+        self.tabs.addTab(self.map_preview,'Map preview')
+        for signal in (self.raster.layerChanged,self.points.layerChanged,self.raster_ref.fieldChanged,self.band.valueChanged,self.raster_selected.toggled):
+            signal.connect(self.map_preview.mark_dirty)
+        self.tabs.currentChanged.connect(lambda index:self.map_preview.refresh_sources() if self.tabs.widget(index) is self.map_preview and self.map_preview.dirty else None)
 
     def _vector_changed(self, layer):
         for field in (self.map_field,self.ref_field,self.model_field,self.block_field): field.setLayer(layer)
@@ -381,6 +389,7 @@ class AccuracyDialog(QDialog):
     def dispose(self):
         self._disposed=True
         if self._task is not None: self._task.cancel()
+        self.map_preview.dispose()
 
     def run_analysis(self):
         try: data=self.collect()
@@ -527,7 +536,7 @@ class AccuracyDialog(QDialog):
             except Exception as error: self.error(error)
 
     def report_payload(self):
-        return {'plugin_version':VERSION,'brand':BRAND['name'],'byline':BRAND['byline'],'release':RELEASE,'contact':CONTACT,'data':self.result_data,'units':self.units.text(),'provenance':self.provenance,'selected_metrics':self.selected_metrics(),'results':self.result}
+        return {'plugin_version':VERSION,'brand':BRAND['name'],'byline':BRAND['byline'],'release':RELEASE,'contact':CONTACT,'data':self.result_data,'units':self.units.text(),'data_sources_and_processing_history':self.provenance,'selected_metrics':self.selected_metrics(),'results':self.result}
 
     def export_json(self):
         if self.result is None: self.status.setText('Run analysis before exporting results.'); return
@@ -560,7 +569,7 @@ class AccuracyDialog(QDialog):
     def save_session(self):
         try:
             data=self.collect(); path,_=QFileDialog.getSaveFileName(self,'Save session','map_accuracy_session.json','JSON (*.json)')
-            if path: Path(path).write_text(json.dumps({'format':'map-accuracy-qgis-1','data':data,'records':self.records,'provenance':self.provenance,'units':self.units.text()},ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
+            if path: Path(path).write_text(json.dumps({'format':'map-accuracy-qgis-1','data':data,'records':self.records,'data_sources_and_processing_history':self.provenance,'units':self.units.text(),'map_preview':self.map_preview.snapshot()},ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
         except Exception as error: self.error(error)
 
     def load_session(self):
@@ -574,5 +583,16 @@ class AccuracyDialog(QDialog):
                 from .records import from_records
                 paired,_=from_records(records)
                 if paired['names']!=data['names'] or paired['matrix']!=data['matrix']: raise ValueError('Session paired records do not match the stored matrix.')
-            self.load_data(data,records,payload.get('provenance',{})); self.units.setText(payload.get('units','ha'))
+            self.load_data(data,records,payload.get('data_sources_and_processing_history',payload.get('provenance',{}))); self.units.setText(payload.get('units','ha'))
+            state=payload.get('map_preview')
+            if state:
+                from qgis.core import QgsProject
+                sources=state.get('sources',{})
+                raster=QgsProject.instance().mapLayer(sources.get('raster','') or '')
+                points=QgsProject.instance().mapLayer(sources.get('points','') or '')
+                self.raster.setLayer(raster)
+                self.points.setLayer(points)
+                self.raster_ref.setField(sources.get('reference_field',''))
+                self.band.setValue(int(sources.get('band',1))); self.raster_selected.setChecked(sources.get('selected_only',False))
+                self.map_preview.restore(state)
         except Exception as error: self.error(error)

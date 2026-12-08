@@ -78,7 +78,7 @@ class QgisTests(unittest.TestCase):
         with patch('map_accuracy_toolkit.dialog.QMessageBox.warning',side_effect=lambda *args:warnings.append(str(args))):
             dialog.run_analysis();wait_task(dialog)
             self.assertAlmostEqual(dialog.result['overall']['Overall accuracy'],.925)
-            self.assertEqual(dialog.tabs.count(),6);self.assertGreater(dialog.results_table.rowCount(),10)
+            self.assertEqual(dialog.tabs.count(),7);self.assertGreater(dialog.results_table.rowCount(),10)
             self.assertFalse(dialog.brand_logo.pixmap().isNull())
             self.assertIn('Beta',dialog.release_label.text())
             self.assertIn('spatial-analytics@synthia.co.za',dialog.contact_label.text())
@@ -140,6 +140,69 @@ class QgisTests(unittest.TestCase):
     def test_plugin_lifecycle(self):
         iface=Iface();plugin=MapAccuracyPlugin(iface);plugin.initGui();self.assertEqual(len(iface.actions),1)
         plugin.run();self.assertIsNotNone(plugin.dialog);plugin.unload();self.assertEqual(iface.actions,[]);iface.window.close()
+    def test_basemap_preview_and_source_isolation(self):
+        iface=Iface(); dialog=AccuracyDialog(iface)
+        dialog.raster.setLayer(self.raster); dialog.points.setLayer(self.points); dialog.raster_ref.setField('ref')
+        preview=dialog.map_preview
+        preview.basemap.setCurrentIndex(preview.basemap.findData('none'))
+        before=set(QgsProject.instance().mapLayers())
+        opacity=self.raster.renderer().opacity()
+        preview.refresh_sources()
+        self.assertFalse(preview.dirty,preview.status.text())
+        self.assertEqual(set(QgsProject.instance().mapLayers()),before)
+        self.assertEqual(preview.points.featureCount(),5)
+        counts={}
+        for feature in preview.points.getFeatures(): counts[feature['status']]=counts.get(feature['status'],0)+1
+        self.assertEqual(counts,{'agreement':2,'disagreement':1,'excluded':2})
+        preview.opacity.setValue(25)
+        self.assertAlmostEqual(preview.raster.renderer().opacity(),.25)
+        self.assertAlmostEqual(self.raster.renderer().opacity(),opacity)
+        dialog.show(); dialog.tabs.setCurrentWidget(preview)
+        for _ in range(10): app.processEvents(); time.sleep(.02)
+        preview.fit(); app.processEvents()
+        width=preview.canvas.extent().width()
+        preview.zoom_in.click(); app.processEvents()
+        self.assertLess(preview.canvas.extent().width(),width)
+        preview.activate_inspect(); preview.inspect_point(QgsPointXY(.5,1.5))
+        self.assertIn('Map value: 1',preview.details.text())
+        self.assertIn('Reference points',preview.legend.text())
+        preview.show_legend.setChecked(False); self.assertTrue(preview.legend.isHidden())
+        preview.show_legend.setChecked(True); preview.activate_pan()
+        for name in ('Esri.WorldImagery','Google Hybrid','OpenTopoMap'):
+            preview.basemap.setCurrentIndex(preview.basemap.findData(name)); app.processEvents()
+            self.assertIn(name,preview.base_cache)
+            self.assertEqual(preview.base_cache[name].providerType(),'wms')
+            self.assertIn(name,preview.attribution.text())
+        preview.basemap.setCurrentIndex(preview.basemap.findData('none'))
+        state=preview.snapshot(); preview.opacity.setValue(90); preview.restore(state)
+        self.assertEqual(preview.opacity.value(),25)
+        self.assertEqual(preview.canvas.mapSettings().destinationCrs(),self.raster.crs())
+        folder=ROOT/'qgis/test-artifacts'; folder.mkdir(exist_ok=True)
+        dialog.grab().save(str(folder/'qgis-map-preview.png'))
+        dialog.dispose(); dialog.close(); iface.window.close()
+
+    def test_public_example_map_preview(self):
+        root=ROOT/'frontend/public/examples/tinigua'
+        raster=QgsRasterLayer(str(root/'classified.tif'),'Tinigua classified raster')
+        points=QgsVectorLayer(str(root/'reference.gpkg'),'Tinigua reference points','ogr')
+        self.assertTrue(raster.isValid()); self.assertTrue(points.isValid())
+        QgsProject.instance().addMapLayer(raster); QgsProject.instance().addMapLayer(points)
+        iface=Iface(); dialog=AccuracyDialog(iface)
+        dialog.raster.setLayer(raster); dialog.points.setLayer(points); dialog.raster_ref.setField('ref_class')
+        preview=dialog.map_preview
+        preview.basemap.setCurrentIndex(preview.basemap.findData('none')); preview.refresh_sources()
+        self.assertFalse(preview.dirty,preview.status.text())
+        counts={}
+        for feature in preview.points.getFeatures(): counts[feature['status']]=counts.get(feature['status'],0)+1
+        self.assertEqual(counts,{'agreement':477,'disagreement':23})
+        dialog.show(); dialog.tabs.setCurrentWidget(preview)
+        for _ in range(25): app.processEvents(); time.sleep(.02)
+        preview.fit(); preview.canvas.refresh()
+        for _ in range(25): app.processEvents(); time.sleep(.02)
+        folder=ROOT/'qgis/test-artifacts'; folder.mkdir(exist_ok=True)
+        dialog.grab().save(str(folder/'qgis-map-tinigua.png'))
+        dialog.dispose(); dialog.close(); iface.window.close()
+
     def test_all_figures_legacy_matplotlib(self):
         for mode,keys in [('accuracy',['heatmap','accuracy','intervals','area','sources','category_sources','components','category_components','category_intensity','component_intensity']),('change',['heatmap','gainloss','components','category_components','category_intensity','component_intensity','transition','gain_uniform','loss_uniform'])]:
             for key in keys:

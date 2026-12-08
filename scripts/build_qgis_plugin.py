@@ -1,5 +1,6 @@
 """Build a QGIS 3.4/Python 3.6-compatible offline plugin from shared sources."""
 import ast
+import configparser
 import hashlib
 import html
 import json
@@ -127,7 +128,8 @@ def build():
         ast.parse(file.read_text(), filename=str(file), feature_version=(3, 6))
     out = ROOT / 'qgis/releases'
     out.mkdir(exist_ok=True)
-    zip_path = out / 'map_accuracy_toolkit-0.1.2-beta.zip'
+    metadata=configparser.ConfigParser();metadata.read(str(PLUGIN/'metadata.txt'))
+    zip_path = out / ('map_accuracy_toolkit-'+metadata['general']['version']+'-beta.zip')
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(PLUGIN.rglob('*')):
             if file.is_file() and '__pycache__' not in file.parts and file.suffix != '.pyc' and 'tests' not in file.relative_to(PLUGIN).parts:
