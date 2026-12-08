@@ -92,7 +92,7 @@ class MapPreview(QWidget):
 
     def control(self, text, tip, slot, layout):
         button = QPushButton(text); button.setToolTip(tip); button.setAccessibleName(tip)
-        button.setFixedWidth(78); button.clicked.connect(slot); layout.addWidget(button); return button
+        button.setFixedWidth(96); button.clicked.connect(slot); layout.addWidget(button); return button
 
     def eventFilter(self, obj, event):
         if obj is self.canvas.viewport() and event.type() in (QEvent.Resize,QEvent.Show):
