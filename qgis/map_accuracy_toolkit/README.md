@@ -71,3 +71,9 @@ The legend follows the private raster renderer and shows agreement (teal), disag
 Raster opacity and display reprojection apply to private clones, preserving source styling and the QGIS layer list. For a selected band different from the source renderer, the preview uses a grayscale stretch based on sampled display statistics. QGIS performs on-the-fly CRS transformation; calculations continue to sample the original full-resolution raster.
 
 **Save session** retains the chosen basemap, opacity, legend setting, extent, source layer IDs, reference field and band. Reopen the same QGIS project/source layers before loading the session; the session does not embed source data or basemap tiles. Basemap imagery requires internet, reveals the visible extent to the provider and may differ in date from your reference observations. Provider credits are shown on the canvas. Definitions follow [opengeos/qgis-basemaps](https://github.com/opengeos/qgis-basemaps).
+
+Previewing does not populate the confusion matrix. To use the selected observations in the metrics, return to Data & matrix and click **Sample raster at reference points**, then **Run analysis**.
+
+![Native QGIS 3.4 map preview](help/native-map-preview.png)
+
+Native runtime screenshot: AcATaMa Tinigua teaching data, SMByC / IDEAM Colombia (GPL-3.0), using the offline native-grid option. The native tests reproduce 477 agreeing and 23 disagreeing observations.
