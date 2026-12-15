@@ -23,3 +23,16 @@ jobs:
       - run: npm ci && npm run build:pages && node ../scripts/test-spatial.mjs && node ../scripts/test-geospatial-extensions.mjs && node ../scripts/test-basemap-projection.mjs && node ../scripts/test-katanino-spatial.mjs
         working-directory: frontend
       - run: pip install rasterio && python scripts/verify-spatial-rasterio.py && python scripts/verify-katanino-rasterio.py
+      - name: Install browser for the Katanino end-to-end benchmark
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Verify Katanino in the real browser and Python engine
+        run: |
+          npm run preview --prefix frontend -- --host 127.0.0.1 --port 4173 > /tmp/toolkit-preview.log 2>&1 &
+          toolkit_preview_pid=$!
+          trap 'kill "$toolkit_preview_pid"' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/test-katanino-browser.mjs
