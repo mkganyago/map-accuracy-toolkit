@@ -20,7 +20,8 @@ def from_records(records):
         raise ValueError('No usable paired records remain.')
     rows = []
     for index, record in enumerate(records, 1):
-        row = {key: label(record.get(key)) for key in ('map_class','ref_class','model_b','block_id')}
+        row = {key:label(value) for key,value in record.items()}
+        for key in ('map_class','ref_class','model_b','block_id'): row.setdefault(key,'')
         if any(not row[key] for key in REQUIRED):
             raise ValueError('Missing map/reference class at record {0}.'.format(index))
         rows.append(row)

@@ -15,10 +15,12 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialo
     QVBoxLayout, QWidget, QProgressBar, QProgressDialog, QApplication, QInputDialog)
 from qgis.core import QgsApplication, QgsTask, QgsMapLayerProxyModel
 from qgis.gui import QgsMapLayerComboBox, QgsFieldComboBox
-from . import engine
+from . import engine, assessment
 from .records import load_pairs, load_matrix, metric_rows, write_csv
 from .report import html_report
-from .layers import attribute_records, raster_records
+from .layers import attribute_records, raster_records, raster_population
+from .class_matching import match_records, matched_population
+from .reference_quality import ReferenceQuality
 from .map_preview import MapPreview
 from .branding import BRAND, CONTACT, CONTACT_URL, RELEASE, VERSION
 
@@ -59,6 +61,7 @@ class AccuracyDialog(QDialog):
         self.result = None
         self.result_data = None
         self.records = []
+        self.map_labels={}; self.reference_labels={}; self.population_result=None
         self.provenance = {'operation':'Teaching example'}
         self.plot_bytes = None
         self.comparison = None
@@ -84,15 +87,16 @@ class AccuracyDialog(QDialog):
         self.design = QComboBox()
         self.design.addItem('Unweighted / simple random','srs')
         self.design.addItem('Stratified by mapped class / T1','strat')
+        self.design.addItem('Stratified by original observation field','record-strat')
         self.area = QDoubleSpinBox(); self.area.setRange(0,1e15); self.area.setDecimals(3); self.area.setSpecialValueText('Not supplied')
         self.units = QLineEdit('ha'); self.units.setMaximumWidth(75)
         self.reps = QComboBox()
-        for n in (0,500,1000,5000): self.reps.addItem('Analytical only' if not n else str(n)+' bootstrap',n)
+        for n in (0,500,1000,5000): self.reps.addItem('No bootstrap' if not n else str(n)+' bootstrap',n)
         for index,(label,widget) in enumerate([('Purpose',self.mode),('Design',self.design),('Total area',self.area),('Units',self.units),('Intervals',self.reps)]):
             row,col=divmod(index,3);settings.addWidget(QLabel(label),row,col*2);settings.addWidget(widget,row,col*2+1)
         layout.addLayout(settings)
         self.tabs = QTabWidget(); layout.addWidget(self.tabs,1)
-        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._map_tab(); self._help_tab()
+        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._quality_tab(); self._map_tab(); self._help_tab()
         bottom = QHBoxLayout()
         self.status = QLabel('Load data and run analysis.'); self.status.setWordWrap(True)
         self.progress = QProgressBar(); self.progress.setRange(0,0); self.progress.setMaximumWidth(110); self.progress.hide()
@@ -114,26 +118,35 @@ class AccuracyDialog(QDialog):
         toolbar = QHBoxLayout()
         for text,handler in [('Load Forest/Crop example',self.practice),('Import matrix CSV',self.import_matrix),('Import paired CSV',self.import_pairs),('Export matrix CSV',self.export_matrix),('Save session',self.save_session),('Load session',self.load_session)]: self.button(text,handler,toolbar)
         layout.addLayout(toolbar)
+        demos=QHBoxLayout()
+        self.button('Load Katanino 2020 demo',self.load_katanino,demos)
+        citation=QLabel('<a href="https://doi.org/10.5281/zenodo.11204298">Picoli (2024), Katanino · CC BY 4.0</a>'); citation.setOpenExternalLinks(True); demos.addWidget(citation); demos.addStretch(); layout.addLayout(demos)
         self.source_tabs = QTabWidget()
         attrs = QWidget(); form = QFormLayout(attrs)
         self.vector = QgsMapLayerComboBox(); self.vector.setFilters(QgsMapLayerProxyModel.VectorLayer)
+        self.attribute_stratum=QgsFieldComboBox(); self.attribute_stratum.setAllowEmptyFieldName(True)
         self.map_field = QgsFieldComboBox(); self.ref_field = QgsFieldComboBox(); self.model_field = QgsFieldComboBox(); self.block_field = QgsFieldComboBox()
         for field in (self.model_field,self.block_field): field.setAllowEmptyFieldName(True)
         self.selected = QCheckBox('Selected features only')
-        for label,widget in [('Vector / table layer',self.vector),('Mapped class',self.map_field),('Reference class',self.ref_field),('Model B (optional)',self.model_field),('Block ID (optional)',self.block_field),('',self.selected)]: form.addRow(label,widget)
+        for label,widget in [('Vector / table layer',self.vector),('Mapped class',self.map_field),('Reference class',self.ref_field),('Original stratum (optional)',self.attribute_stratum),('Model B (optional)',self.model_field),('Block ID (optional)',self.block_field),('',self.selected)]: form.addRow(label,widget)
         self.vector.layerChanged.connect(self._vector_changed); self._vector_changed(self.vector.currentLayer())
         import_button = QPushButton('Import layer field pairs'); import_button.clicked.connect(self.import_attributes); form.addRow(import_button)
         rasters = QWidget(); rf = QFormLayout(rasters)
         self.points = QgsMapLayerComboBox(); self.points.setFilters(QgsMapLayerProxyModel.PointLayer)
         self.raster = QgsMapLayerComboBox(); self.raster.setFilters(QgsMapLayerProxyModel.RasterLayer)
-        self.raster_ref = QgsFieldComboBox(); self.raster_block = QgsFieldComboBox(); self.raster_block.setAllowEmptyFieldName(True)
+        self.raster_ref = QgsFieldComboBox(); self.raster_stratum=QgsFieldComboBox(); self.raster_stratum.setAllowEmptyFieldName(True); self.raster_block = QgsFieldComboBox(); self.raster_block.setAllowEmptyFieldName(True)
         self.points.layerChanged.connect(self._points_changed); self._points_changed(self.points.currentLayer())
         self.band = QSpinBox(); self.band.setRange(1,10000)
         self.raster_selected = QCheckBox('Selected reference points only')
-        for label,widget in [('Reference points',self.points),('Reference class field',self.raster_ref),('Block ID (optional)',self.raster_block),('Classified raster',self.raster),('Raster band',self.band),('',self.raster_selected)]: rf.addRow(label,widget)
-        note = QLabel('Raster codes must match the reference labels (e.g. 1 / 2). Points are transformed to the raster CRS. NoData and outside points are excluded and counted. Source layers are not modified.'); note.setWordWrap(True); rf.addRow(note)
+        for label,widget in [('Reference points',self.points),('Reference class field',self.raster_ref),('Original stratum field (optional)',self.raster_stratum),('Block ID (optional)',self.raster_block),('Classified raster',self.raster),('Raster band',self.band),('',self.raster_selected)]: rf.addRow(label,widget)
+        note = QLabel('Use Match class codes to give equivalent map/reference codes a common name. Points are transformed to the raster CRS. NoData and outside points are excluded and counted. Source layers are not modified.'); note.setWordWrap(True); rf.addRow(note)
+        matching=QPushButton('Match class codes'); matching.clicked.connect(self.configure_class_matching); rf.addRow(matching)
+        population=QPushButton('Calculate raster population sizes'); population.clicked.connect(self.calculate_population); rf.addRow(population)
+        export_pairs=QPushButton('Export current paired CSV'); export_pairs.clicked.connect(self.export_pairs); rf.addRow(export_pairs)
         sample_button = QPushButton('Sample raster at reference points'); sample_button.clicked.connect(self.import_raster); rf.addRow(sample_button)
-        self.source_tabs.addTab(attrs,'QGIS attribute pairs'); self.source_tabs.addTab(rasters,'Raster at reference points')
+        self.raster_source_scroll=QScrollArea(); self.raster_source_scroll.setWidgetResizable(True); self.raster_source_scroll.setWidget(rasters)
+        self.attribute_source_scroll=QScrollArea(); self.attribute_source_scroll.setWidgetResizable(True); self.attribute_source_scroll.setWidget(attrs)
+        self.source_tabs.addTab(self.attribute_source_scroll,'QGIS attribute pairs'); self.source_tabs.addTab(self.raster_source_scroll,'Raster at reference points')
         self.source_tabs.setMaximumHeight(295); layout.addWidget(self.source_tabs)
         self.audit = QLabel(''); self.audit.setWordWrap(True); layout.addWidget(self.audit)
         row = QHBoxLayout()
@@ -221,23 +234,30 @@ class AccuracyDialog(QDialog):
         support=QLabel('Contact SYNTHIA: <a href="'+CONTACT_URL+'">'+CONTACT+'</a>');support.setOpenExternalLinks(True);layout.addWidget(support)
         self.tabs.addTab(page,'Tutorial && references')
 
+    def _quality_tab(self):
+        self.reference_quality=ReferenceQuality(self.invalidate,self)
+        self.quality_scroll=QScrollArea(); self.quality_scroll.setWidgetResizable(True); self.quality_scroll.setWidget(self.reference_quality)
+        self.tabs.addTab(self.quality_scroll,'Reference quality')
+        self.reference_quality.descriptive.toggled.connect(lambda value:self.reps.setEnabled(not value and self.mode.currentData()!='change'))
+
     def _map_tab(self):
-        self.map_preview=MapPreview(lambda:(self.raster.currentLayer(),self.points.currentLayer(),self.raster_ref.currentField(),self.band.value(),self.raster_selected.isChecked()),self)
+        self.map_preview=MapPreview(lambda:(self.raster.currentLayer(),self.points.currentLayer(),self.raster_ref.currentField(),self.band.value(),self.raster_selected.isChecked()),self,label_maps=lambda:(self.map_labels,self.reference_labels))
         self.tabs.addTab(self.map_preview,'Map preview')
-        for signal in (self.raster.layerChanged,self.points.layerChanged,self.raster_ref.fieldChanged,self.band.valueChanged,self.raster_selected.toggled):
+        for signal in (self.raster.layerChanged,self.points.layerChanged,self.raster_ref.fieldChanged,self.raster_stratum.fieldChanged,self.band.valueChanged,self.raster_selected.toggled):
             signal.connect(self.map_preview.mark_dirty)
+            signal.connect(self.reset_matching)
         self.tabs.currentChanged.connect(lambda index:self.map_preview.refresh_sources() if self.tabs.widget(index) is self.map_preview and self.map_preview.dirty else None)
 
     def _vector_changed(self, layer):
-        for field in (self.map_field,self.ref_field,self.model_field,self.block_field): field.setLayer(layer)
-        self.model_field.setField(''); self.block_field.setField('')
+        for field in (self.map_field,self.ref_field,self.model_field,self.block_field,self.attribute_stratum): field.setLayer(layer)
+        self.model_field.setField(''); self.block_field.setField(''); self.attribute_stratum.setField('')
 
     def _points_changed(self, layer):
-        self.raster_ref.setLayer(layer); self.raster_block.setLayer(layer); self.raster_block.setField('')
+        self.raster_ref.setLayer(layer); self.raster_stratum.setLayer(layer); self.raster_stratum.setField(''); self.raster_block.setLayer(layer); self.raster_block.setField('')
 
     def _mode_changed(self):
         temporal = self.mode.currentData() == 'change'
-        self.reps.setEnabled(not temporal)
+        self.reps.setEnabled(not temporal and not self.reference_quality.descriptive.isChecked())
         accuracy_only = {'accuracy','intervals','area','sources','category_sources'}
         change_only = {'gainloss','transition','gain_uniform','loss_uniform'}
         current = self.chart.currentData(); self.chart.clear()
@@ -268,18 +288,23 @@ class AccuracyDialog(QDialog):
         self.provenance = dict(self.provenance, matrix_edited=True)
         self.invalidate(); self.populate_plan()
 
-    def collect(self):
+    def collect(self, validate=True):
         names, weights, matrix = [], [], []
         for i in range(self.matrix.rowCount()):
             names.append(self.matrix.item(i,0).text().strip())
-            weights.append(float(self.matrix.item(i,1).text()))
+            weights.append(float(self.matrix.item(i,1).text() or 0))
             matrix.append([float(self.matrix.item(i,j+2).text()) for j in range(self.matrix.rowCount())])
         data = dict(names=names,matrix=matrix,weights=weights,design=self.design.currentData(),mode=self.mode.currentData(),area=self.area.value() or None,reps=0 if self.mode.currentData()=='change' else self.reps.currentData())
-        engine.validate(engine.Data(**data))
+        if data['design']=='record-strat':
+            if data['mode']=='change':raise ValueError('Original-stratum estimation is for accuracy assessment, not temporal map comparison.')
+            if not self.records:raise ValueError('Import paired observations with their original sampling-stratum IDs.')
+            data.update(self.reference_quality.snapshot_original()); data['records']=copy.deepcopy(self.records)
+            if data['reps']>1000:raise ValueError('Use at most 1,000 bootstrap replicates for original-stratum estimates.')
+        if validate: engine.validate(engine.Data(**dict(data,design='srs' if data['design']=='record-strat' else data['design'])))
         return data
 
     def load_data(self, data, records=None, provenance=None):
-        engine.validate(engine.Data(**data))
+        engine.validate(engine.Data(**dict(data,design='srs' if data.get('design')=='record-strat' else data.get('design','srs'))))
         self._loading = True
         try:
             self.mode.setCurrentIndex(max(0,self.mode.findData(data.get('mode','accuracy'))))
@@ -295,6 +320,7 @@ class AccuracyDialog(QDialog):
             self.records = copy.deepcopy(records or []); self.provenance = copy.deepcopy(provenance or {'operation':'Manual matrix'})
             self.audit.setText(json.dumps(self.provenance,ensure_ascii=False))
             self.record_count.setText('{0} retained paired records.'.format(len(self.records)))
+            self.reference_quality.set_records(self.records)
             self.populate_plan()
         finally:
             self._loading = False
@@ -303,6 +329,7 @@ class AccuracyDialog(QDialog):
     def practice(self):
         if QMessageBox.question(self,'Load teaching example','Replace the current inputs with the Forest/Crop teaching matrix? Export or save any work first.') != QMessageBox.Yes: return
         self.load_data(copy.deepcopy(PRACTICE),[],{'operation':'Teaching example'})
+        self.reference_quality.restore({'descriptive':False})
 
     def import_matrix(self):
         path,_ = QFileDialog.getOpenFileName(self,'Import labelled square matrix','','CSV (*.csv *.tsv *.txt)')
@@ -322,14 +349,99 @@ class AccuracyDialog(QDialog):
 
     def import_attributes(self):
         try:
-            data,records,audit = attribute_records(self.vector.currentLayer(),self.map_field.currentField(),self.ref_field.currentField(),self.model_field.currentField(),self.block_field.currentField(),self.selected.isChecked())
+            data,records,audit = attribute_records(self.vector.currentLayer(),self.map_field.currentField(),self.ref_field.currentField(),self.model_field.currentField(),self.block_field.currentField(),self.selected.isChecked(),self.attribute_stratum.currentField())
             self.load_data(data,records,audit)
         except Exception as error: self.error(error)
 
+    def reset_matching(self, *args):
+        self.map_labels={}; self.reference_labels={}; self.population_result=None
+
+    def load_katanino(self):
+        try:
+            from qgis.core import QgsProject,QgsRasterLayer,QgsVectorLayer
+            folder=ROOT/'examples/katanino'
+            source=json.loads((folder/'data_sources.json').read_text(encoding='utf-8'))
+            project=QgsProject.instance()
+            raster=next((l for l in project.mapLayers().values() if l.source()==str(folder/'KAT_2020.tif')),None)
+            points=next((l for l in project.mapLayers().values() if l.source()==str(folder/'KAT_validation_samples.shp')),None)
+            if raster is None:
+                raster=QgsRasterLayer(str(folder/'KAT_2020.tif'),'Katanino 2020 classified map'); project.addMapLayer(raster)
+            if points is None:
+                points=QgsVectorLayer(str(folder/'KAT_validation_samples.shp'),'Katanino validation points','ogr'); project.addMapLayer(points)
+            if not raster.isValid() or not points.isValid(): raise ValueError('The bundled Katanino files could not be opened.')
+            self.raster.setLayer(raster); self.points.setLayer(points); self.raster_ref.setField('new_label'); self.band.setValue(1); self.raster_selected.setChecked(False)
+            self.map_labels={'1':'Forest','2':'Non-forest'}; self.reference_labels=dict(self.map_labels)
+            data,records,audit=raster_records(points,'new_label',raster,1,map_labels=self.map_labels,reference_labels=self.reference_labels)
+            audit['dataset']=source
+            self.load_data(data,records,audit); self.reference_quality.restore({'descriptive':True,'mapDate':'2020','referenceDate':'Not confirmed','interpretationUnit':'Not confirmed','reviewNotes':'Published validation labels; source sampling design and independence not established. Raw-count benchmark only. Source raster code 0 is not declared NoData and must not be silently omitted from population counts.'})
+            self.run_analysis()
+        except Exception as error: self.error(error)
+
+    def configure_class_matching(self):
+        try:
+            _,records,_=raster_records(self.points.currentLayer(),self.raster_ref.currentField(),self.raster.currentLayer(),self.band.value(),self.raster_block.currentField(),self.raster_selected.isChecked())
+            dialog=QDialog(self); dialog.setWindowTitle('Match map and reference class codes'); dialog.resize(640,500)
+            layout=QVBoxLayout(dialog); explanation=QLabel('Assign the same common name to equivalent classes. Raw codes are retained. Several raw codes can share a common class name. Source layers are not edited.'); explanation.setWordWrap(True); layout.addWidget(explanation)
+            table=QTableWidget(); table.setColumnCount(3); table.setHorizontalHeaderLabels(['Source','Raw code','Common class name'])
+            rows=[('Map',code,self.map_labels.get(code,code)) for code in sorted(set(r['map_code'] for r in records))]+[('Reference',code,self.reference_labels.get(code,code)) for code in sorted(set(r['reference_code'] for r in records))]
+            table.setRowCount(len(rows))
+            for i,(kind,code,name) in enumerate(rows):
+                table.setItem(i,0,readonly(kind)); table.setItem(i,1,readonly(code)); table.setItem(i,2,QTableWidgetItem(name))
+            table.resizeColumnsToContents(); layout.addWidget(table)
+            buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel); buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject); layout.addWidget(buttons)
+            if dialog.exec_()!=QDialog.Accepted:return
+            maps={}; refs={}
+            for i,(kind,code,_) in enumerate(rows):
+                name=table.item(i,2).text().strip()
+                if not name:raise ValueError('Every class code needs a nonempty common name.')
+                (maps if kind=='Map' else refs)[code]=name
+            match_records(records,maps,refs)
+            self.map_labels=maps; self.reference_labels=refs; self.map_preview.mark_dirty()
+            self.status.setText('Class matching saved. Sample the raster again to apply it to the confusion matrix.')
+        except Exception as error: self.error(error)
+
+    def calculate_population(self):
+        progress=QProgressDialog('Counting every valid full-resolution raster pixel…','Cancel',0,100,self); progress.setWindowModality(Qt.WindowModal); progress.setMinimumDuration(100)
+        def feedback(done,total):
+            progress.setValue(int(100*done/max(1,total))); QApplication.processEvents(); return not progress.wasCanceled()
+        try:
+            result=raster_population(self.raster.currentLayer(),self.band.value(),feedback)
+            self.population_result=result
+            self.provenance=dict(self.provenance,population_count=result)
+            dialog=QDialog(self); dialog.setWindowTitle('Full-raster population pixel counts'); dialog.resize(600,450)
+            layout=QVBoxLayout(dialog); note=QLabel(str(result['valid_pixels'])+' valid pixels; '+str(result['excluded_pixels'])+' excluded. '+result['warning']); note.setWordWrap(True); layout.addWidget(note)
+            table=QTableWidget(); table.setColumnCount(3); table.setHorizontalHeaderLabels(['Raw map code','Common class name','Valid pixels']); table.setRowCount(len(result['counts']))
+            for i,(code,n) in enumerate(sorted(result['counts'].items())):
+                for j,value in enumerate([code,self.map_labels.get(code,code),n]):table.setItem(i,j,readonly(value))
+            table.resizeColumnsToContents(); layout.addWidget(table)
+            buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel); buttons.button(QDialogButtonBox.Ok).setText('Apply weights to current matrix'); buttons.button(QDialogButtonBox.Cancel).setText('Keep counts only'); buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject); layout.addWidget(buttons)
+            if dialog.exec_()!=QDialog.Accepted:
+                self.status.setText('Full-raster population counts retained in the processing history; matrix weights and design are unchanged.'); return
+            data=self.collect(validate=False)
+            if data['design']=='record-strat':raise ValueError('These are current map-class pixel counts. Enter original-stratum population sizes on Reference quality instead; they cannot be replaced by current map classes.')
+            weights=matched_population(result['counts'],self.map_labels,data['names'])
+            data['weights']=weights
+            history=dict(self.provenance,population_count=result,class_matching={'map':self.map_labels,'reference':self.reference_labels})
+            self.load_data(data,self.records,history)
+            self.status.setText('Full-raster pixel populations applied; sampling design is unchanged. Use these weights only if mapped classes were the original sampling strata. Pixel counts are not physical areas.')
+        except Exception as error:
+            self.status.setText(str(error))
+            if 'cancelled' not in str(error).lower(): self.error(error)
+        finally:progress.close()
+
+    def export_pairs(self):
+        if not self.records: self.status.setText('Import or sample paired observations first.'); return
+        path,_=QFileDialog.getSaveFileName(self,'Export paired observations','map_accuracy_paired_samples.csv','CSV (*.csv)')
+        if path:
+            keys=['map_class','ref_class']+sorted(set(k for r in self.records for k in r)-{'map_class','ref_class'})
+            write_csv(path,keys,[[r.get(k,'') for k in keys] for r in self.records])
+
     def import_raster(self):
         try:
-            data,records,audit = raster_records(self.points.currentLayer(),self.raster_ref.currentField(),self.raster.currentLayer(),self.band.value(),self.raster_block.currentField(),self.raster_selected.isChecked())
+            data,records,audit = raster_records(self.points.currentLayer(),self.raster_ref.currentField(),self.raster.currentLayer(),self.band.value(),self.raster_block.currentField(),self.raster_selected.isChecked(),self.map_labels,self.reference_labels,self.raster_stratum.currentField())
+            if self.raster.currentLayer().source()==str(ROOT/'examples/katanino/KAT_2020.tif'): audit['dataset']=json.loads((ROOT/'examples/katanino/data_sources.json').read_text(encoding='utf-8'))
             self.load_data(data,records,audit)
+            self.reference_quality.descriptive.setChecked(True)
         except Exception as error: self.error(error)
 
     def add_class(self):
@@ -372,7 +484,7 @@ class AccuracyDialog(QDialog):
             was_cancelled = self._task is not None and self._task.isCanceled()
             self._task=None; self.run_button.setEnabled(True); self.cancel.setEnabled(False); self.tabs.setEnabled(True); self.progress.hide()
             for control in (self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(True)
-            self.reps.setEnabled(self.mode.currentData() != 'change')
+            self.reps.setEnabled(self.mode.currentData() != 'change' and not self.reference_quality.descriptive.isChecked())
             if was_cancelled: self.status.setText('Task cancelled; no results applied.')
             elif exception is not None: self.error(exception)
             elif result is None: self.status.setText('Task cancelled; no results applied.')
@@ -395,7 +507,23 @@ class AccuracyDialog(QDialog):
         try: data=self.collect()
         except Exception as error: self.error(error); return
         snapshot=copy.deepcopy(data)
-        self._submit('Calculating metrics…',lambda:engine.compute(engine.Data(**snapshot)),lambda result:self.apply_result(data,result))
+        descriptive=self.reference_quality.descriptive.isChecked(); quality=self.reference_quality.snapshot()
+        self._submit('Calculating metrics…',lambda:self.compute_assessment(snapshot,descriptive,quality),lambda result:self.apply_result(data,result))
+
+    @staticmethod
+    def compute_assessment(data, descriptive=False, quality=None):
+        request=dict(data,reps=0 if descriptive else data.get('reps',0))
+        result=assessment.compute(assessment.RecordInput(**request)) if data.get('design')=='record-strat' else engine.compute(engine.Data(**request))
+        if descriptive:
+            result['class_ci']={}; result['overall_ci']={}; result['interval_method']='not available for the declared sampling design'
+            result['warnings'].append('Descriptive sample results: population sampling design is not established; population confidence intervals are suppressed.')
+        if quality is not None:
+            from .reference_quality import SCHEMA
+            issues=[c['label'] for c in SCHEMA['checks'] if quality.get(c['id'])=='Issue identified']
+            pending=[c['label'] for c in SCHEMA['checks'] if quality.get(c['id'],'Not checked')=='Not checked']
+            if issues:result['warnings'].append('Unresolved reference-quality issues: '+', '.join(issues)+'.')
+            if pending:result['warnings'].append('Reference quality not yet reviewed: '+', '.join(pending)+'.')
+        return result
 
     def apply_result(self, data, result):
         self.result=result; self.result_data=copy.deepcopy(data)
@@ -459,13 +587,14 @@ class AccuracyDialog(QDialog):
             destination,_=QFileDialog.getSaveFileName(self,'Export 300 dpi figure',self.chart.currentData()+('_300dpi.jpg' if fmt=='jpeg' else '_300dpi.png'),'JPEG (*.jpg)' if fmt=='jpeg' else 'PNG (*.png)')
             if not destination: return
         payload=dict(self.result_data,chart=self.chart.currentData(),palette=self.palette.currentText(),fmt=fmt,width=self.fig_width.value(),height=self.fig_height.value(),font=self.fig_font.value(),focus=max(0,self.focus.currentIndex()),show_intervals=self.show_intervals.isChecked())
+        analysis=copy.deepcopy(self.result) if self.reference_quality.descriptive.isChecked() or self.result_data.get('design')=='record-strat' else None
         def complete(blob):
             if destination:
                 Path(destination).write_bytes(blob); self.status.setText('Figure exported: '+destination)
             else:
                 if payload['chart']=='accuracy' and payload['show_intervals']!=self.show_intervals.isChecked(): return
                 self.plot_bytes=blob; pixmap=QPixmap(); pixmap.loadFromData(blob); self._preview_pixmap=pixmap; self.fit_plot(); self.status.setText('Figure preview ready; exports retain the full 300 dpi size.')
-        self._submit('Rendering Matplotlib figure…',lambda:engine.plot(engine.Plot(**payload)).body,complete)
+        self._submit('Rendering Matplotlib figure…',lambda:engine.plot(engine.Plot(**dict(payload,design='srs' if payload['design']=='record-strat' else payload['design'])),analysis).body,complete)
 
     def fit_plot(self):
         if self._disposed or self._preview_pixmap is None: return
@@ -512,6 +641,7 @@ class AccuracyDialog(QDialog):
     def run_compare(self):
         if self.mode.currentData()=='change': self.status.setText('Switch to accuracy mode for model comparison.'); return
         if not self.records: self.status.setText('Import paired records before comparing models.'); return
+        if self.design.currentData()!='srs': self.status.setText('Paired comparison is currently unweighted. Use an appropriate design-aware comparison for stratified assessments.'); return
         records=copy.deepcopy(self.records)
         def complete(result):
             self.comparison=result; self.comparison_table.setRowCount(len(result))
@@ -536,7 +666,7 @@ class AccuracyDialog(QDialog):
             except Exception as error: self.error(error)
 
     def report_payload(self):
-        return {'plugin_version':VERSION,'brand':BRAND['name'],'byline':BRAND['byline'],'release':RELEASE,'contact':CONTACT,'data':self.result_data,'units':self.units.text(),'data_sources_and_processing_history':self.provenance,'selected_metrics':self.selected_metrics(),'results':self.result}
+        return {'plugin_version':VERSION,'brand':BRAND['name'],'byline':BRAND['byline'],'release':RELEASE,'contact':CONTACT,'data':self.result_data,'units':self.units.text(),'data_sources_and_processing_history':dict(self.provenance,reference_quality=self.reference_quality.snapshot()),'selected_metrics':self.selected_metrics(),'results':self.result}
 
     def export_json(self):
         if self.result is None: self.status.setText('Run analysis before exporting results.'); return
@@ -549,7 +679,7 @@ class AccuracyDialog(QDialog):
         if self.result is None: self.status.setText('Run analysis before exporting results.'); return
         path,_=QFileDialog.getSaveFileName(self,'Export HTML report','accuracy_report.html','HTML (*.html)')
         if path:
-            try: Path(path).write_text(html_report(self.result_data,self.result,dict(self.provenance,area_units=self.units.text()),self.selected_metrics()),encoding='utf-8')
+            try: Path(path).write_text(html_report(self.result_data,self.result,dict(self.provenance,area_units=self.units.text(),reference_quality=self.reference_quality.snapshot()),self.selected_metrics()),encoding='utf-8')
             except Exception as error: self.error(error)
 
     def export_plan(self):
@@ -569,7 +699,7 @@ class AccuracyDialog(QDialog):
     def save_session(self):
         try:
             data=self.collect(); path,_=QFileDialog.getSaveFileName(self,'Save session','map_accuracy_session.json','JSON (*.json)')
-            if path: Path(path).write_text(json.dumps({'format':'map-accuracy-qgis-1','data':data,'records':self.records,'data_sources_and_processing_history':self.provenance,'units':self.units.text(),'map_preview':self.map_preview.snapshot()},ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
+            if path: Path(path).write_text(json.dumps({'format':'map-accuracy-qgis-1','data':data,'records':self.records,'data_sources_and_processing_history':dict(self.provenance,reference_quality=self.reference_quality.snapshot()),'units':self.units.text(),'map_preview':self.map_preview.snapshot(),'reference_quality':self.reference_quality.snapshot(),'class_matching':{'map':self.map_labels,'reference':self.reference_labels},'raster_stratum_field':self.raster_stratum.currentField(),'raster_block_field':self.raster_block.currentField()},ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
         except Exception as error: self.error(error)
 
     def load_session(self):
@@ -593,6 +723,9 @@ class AccuracyDialog(QDialog):
                 self.raster.setLayer(raster)
                 self.points.setLayer(points)
                 self.raster_ref.setField(sources.get('reference_field',''))
+                self.raster_stratum.setField(payload.get('raster_stratum_field','')); self.raster_block.setField(payload.get('raster_block_field',''))
                 self.band.setValue(int(sources.get('band',1))); self.raster_selected.setChecked(sources.get('selected_only',False))
+                self.map_labels=payload.get('class_matching',{}).get('map',{}); self.reference_labels=payload.get('class_matching',{}).get('reference',{})
                 self.map_preview.restore(state)
+            self.reference_quality.restore(payload.get('reference_quality',{}))
         except Exception as error: self.error(error)

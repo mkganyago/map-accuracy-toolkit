@@ -22,9 +22,10 @@ BASEMAPS = [
 COLORS = [('agreement','#007b78'),('disagreement','#cc3927'),('excluded','#777777')]
 
 class MapPreview(QWidget):
-    def __init__(self, sources, parent=None):
+    def __init__(self, sources, parent=None, label_maps=None):
         super().__init__(parent)
         self.sources = sources
+        self.label_maps=label_maps or (lambda:({},{}))
         self.store = QgsMapLayerStore(self)
         self.base_store = QgsMapLayerStore(self)
         self.base_cache = {}
@@ -169,7 +170,8 @@ class MapPreview(QWidget):
                     elif any(interval.contains(value) for interval in provider.userNoDataValues(band)): reason='User NoData'
                     elif value!=round(value): reason='Non-integer class value'
                     map_value=str(int(value)) if ok and math.isfinite(value) and value==round(value) else ''
-                    status='excluded' if reason else 'agreement' if map_value==reference else 'disagreement'
+                    map_labels,reference_labels=self.label_maps()
+                    status='excluded' if reason else 'agreement' if map_labels.get(map_value,map_value)==reference_labels.get(reference,reference) else 'disagreement'
                     feature=QgsFeature(observations.fields()); feature.setGeometry(QgsGeometry.fromPointXY(point)); feature.setAttributes([str(original.id()),map_value,reference,status,reason]); features.append(feature)
             observations.dataProvider().addFeatures(features); observations.updateExtents()
             categories=[]
@@ -226,7 +228,7 @@ class MapPreview(QWidget):
         if self.raster is not None:
             items=self.raster.renderer().legendSymbologyItems()
             for label,color in items[:100]:
-                rows.append('<span style="color:'+color.name()+'">■</span> '+html.escape(str(label)))
+                rows.append('<span style="color:'+color.name()+'">■</span> '+html.escape(str(self.label_maps()[0].get(str(label),label))))
             if len(items)>100: rows.append('First 100 renderer entries shown.')
             if not items: rows.append(html.escape(self.raster.name()))
         self.legend.setText('<br>'.join(rows)); self.set_legend_visible(self.show_legend.isChecked()); self.position_overlays()

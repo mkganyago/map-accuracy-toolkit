@@ -14,7 +14,7 @@ from qgis.PyQt.QtWidgets import QMainWindow
 from osgeo import gdal,osr
 import numpy as np
 app=QgsApplication([],False);app.initQgis()
-from map_accuracy_toolkit.layers import attribute_records,raster_records
+from map_accuracy_toolkit.layers import attribute_records,raster_records,raster_population
 from map_accuracy_toolkit import engine
 from map_accuracy_toolkit.dialog import AccuracyDialog,PRACTICE
 from map_accuracy_toolkit.plugin import MapAccuracyPlugin
@@ -78,7 +78,7 @@ class QgisTests(unittest.TestCase):
         with patch('map_accuracy_toolkit.dialog.QMessageBox.warning',side_effect=lambda *args:warnings.append(str(args))):
             dialog.run_analysis();wait_task(dialog)
             self.assertAlmostEqual(dialog.result['overall']['Overall accuracy'],.925)
-            self.assertEqual(dialog.tabs.count(),7);self.assertGreater(dialog.results_table.rowCount(),10)
+            self.assertEqual(dialog.tabs.count(),8);self.assertGreater(dialog.results_table.rowCount(),10)
             self.assertFalse(dialog.brand_logo.pixmap().isNull())
             self.assertIn('Beta',dialog.release_label.text())
             self.assertIn('spatial-analytics@synthia.co.za',dialog.contact_label.text())
@@ -203,6 +203,67 @@ class QgisTests(unittest.TestCase):
         folder=ROOT/'qgis/test-artifacts'; folder.mkdir(exist_ok=True)
         dialog.grab().save(str(folder/'qgis-map-tinigua.png'))
         dialog.dispose(); dialog.close(); iface.window.close()
+
+    def test_katanino_demo_population_and_quality(self):
+        import json
+        from map_accuracy_toolkit.class_matching import matched_population
+        folder=ROOT/'examples/katanino'; b=json.loads((folder/'benchmark.json').read_text())
+        iface=Iface(); dialog=AccuracyDialog(iface); dialog.load_katanino(); wait_task(dialog)
+        self.assertEqual(dialog.result_data['matrix'],b['matrix']); self.assertAlmostEqual(dialog.result['overall']['Overall accuracy'],.9)
+        self.assertEqual(dialog.result['class_ci'],{}); self.assertEqual(dialog.result['overall_ci'],{})
+        self.assertEqual(dialog.provenance['dataset']['licence'],'CC BY 4.0')
+        self.assertTrue(dialog.reference_quality.descriptive.isChecked())
+        self.assertIn('map_code',dialog.records[0])
+        population=raster_population(dialog.raster.currentLayer())
+        self.assertEqual(population['counts'],b['population_pixel_counts'])
+        with self.assertRaises(ValueError):matched_population(population['counts'],dialog.map_labels,dialog.result_data['names'])
+        original_opacity=dialog.raster.currentLayer().renderer().opacity()
+        dialog.map_preview.basemap.setCurrentIndex(dialog.map_preview.basemap.findData('none')); dialog.map_preview.refresh_sources()
+        statuses={}
+        for f in dialog.map_preview.points.getFeatures():statuses[f['status']]=statuses.get(f['status'],0)+1
+        self.assertEqual(statuses,{'agreement':171,'disagreement':19})
+        self.assertEqual(dialog.raster.currentLayer().renderer().opacity(),original_opacity)
+        dialog.reference_quality.checks['dates'].setCurrentText('Issue identified')
+        dialog.run_analysis();wait_task(dialog)
+        self.assertTrue(any('Map and reference dates' in w for w in dialog.result['warnings']))
+        path=os.path.join(self.temp.name,'katanino-session.json')
+        with patch('map_accuracy_toolkit.dialog.QFileDialog.getSaveFileName',return_value=(path,'')):dialog.save_session()
+        dialog.reference_quality.checks['dates'].setCurrentText('Checked — acceptable')
+        with patch('map_accuracy_toolkit.dialog.QFileDialog.getOpenFileName',return_value=(path,'')):dialog.load_session()
+        self.assertEqual(dialog.reference_quality.checks['dates'].currentText(),'Issue identified')
+        self.assertEqual(dialog.map_labels,{'1':'Forest','2':'Non-forest'})
+        dialog.dispose();dialog.close();iface.window.close()
+
+    def test_population_masks_zero_cancellation_and_matching(self):
+        from map_accuracy_toolkit.class_matching import matched_population
+        self.assertEqual(raster_population(self.raster)['counts'],{'1':2,'2':1})
+        with self.assertRaises(ValueError):raster_population(self.raster,progress=lambda done,total:False)
+        _,records,_=raster_records(self.points,'ref',self.raster,map_labels={'1':'Forest','2':'Crop'},reference_labels={'1':'Forest','2':'Crop'})
+        self.assertEqual(set(r['map_class'] for r in records),{'Forest','Crop'})
+        self.assertTrue(all('map_code' in r and 'reference_code' in r for r in records))
+        path=os.path.join(self.temp.name,'zero.tif');ds=gdal.GetDriverByName('GTiff').Create(path,2,2,1,gdal.GDT_Byte)
+        ds.SetGeoTransform((0,1,0,2,0,-1));crs=osr.SpatialReference();crs.ImportFromEPSG(4326);ds.SetProjection(crs.ExportToWkt());ds.GetRasterBand(1).WriteArray(np.array([[0,1],[2,0]],dtype=np.uint8));ds=None
+        layer=QgsRasterLayer(path,'Zero is valid')
+        self.assertEqual(raster_population(layer)['counts'],{'0':2,'1':1,'2':1})
+        from qgis.core import QgsRasterRange
+        layer.dataProvider().setUserNoDataValue(1,[QgsRasterRange(0,0)])
+        self.assertEqual(raster_population(layer)['counts'],{'1':1,'2':1})
+        layer=None
+
+    def test_original_stratum_ui_and_intervals(self):
+        iface=Iface();dialog=AccuracyDialog(iface)
+        records=[dict(map_class='A',ref_class='A',stratum='wet'),dict(map_class='B',ref_class='A',stratum='wet'),dict(map_class='A',ref_class='B',stratum='dry'),dict(map_class='B',ref_class='B',stratum='dry')]
+        data=dict(PRACTICE,names=['A','B'],matrix=[[1,1],[1,1]],weights=[0,0],design='record-strat',reps=500)
+        dialog.load_data(data,records)
+        table=dialog.reference_quality.population_table
+        self.assertEqual(table.rowCount(),2)
+        for i in range(table.rowCount()):table.item(i,2).setText('20' if table.item(i,0).text()=='wet' else '80')
+        dialog.run_analysis();wait_task(dialog)
+        self.assertAlmostEqual(dialog.result['class_metrics']['User accuracy'][0],.2)
+        self.assertIn('F1',dialog.result['class_ci'])
+        dialog.chart.setCurrentIndex(dialog.chart.findData('accuracy'));dialog.render_plot('png',False);wait_task(dialog)
+        self.assertTrue(dialog.plot_bytes.startswith(b'\x89PNG'))
+        dialog.dispose();dialog.close();iface.window.close()
 
     def test_all_figures_legacy_matplotlib(self):
         for mode,keys in [('accuracy',['heatmap','accuracy','intervals','area','sources','category_sources','components','category_components','category_intensity','component_intensity']),('change',['heatmap','gainloss','components','category_components','category_intensity','component_intensity','transition','gain_uniform','loss_uniform'])]:

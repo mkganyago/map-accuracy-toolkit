@@ -1,0 +1,10 @@
+{"version":1,"checks":[
+{"id":"independence","label":"Reference independence","help":"Confirm labels were obtained independently of the classified map and were held out from training and threshold tuning."},
+{"id":"dates","label":"Map and reference dates","help":"Record both observation periods and explain any land-cover changes between them."},
+{"id":"legend","label":"Class definitions and code matching","help":"Confirm mapped and reference labels describe the same classes; retain raw codes and the matching table."},
+{"id":"unit","label":"Interpretation unit","help":"Record whether labels describe a single pixel, a neighbourhood or a polygon; compare the same unit."},
+{"id":"position","label":"Location and coordinate systems","help":"Check CRS definitions, positional error and points on boundaries or mixed pixels."},
+{"id":"uncertainty","label":"Uncertain reference labels","help":"Record uncertain labels, the review procedure and any second-interpreter checks."},
+{"id":"exclusions","label":"Missing and excluded observations","help":"Review NoData, missing labels and excluded locations. Non-response can bias an assessment; report the original and retained counts."},
+{"id":"sampling","label":"Sampling design and population coverage","help":"Retain original strata and selection probabilities. Cover every population stratum; do not derive weights from reference class frequencies."}
+],"statuses":["Not checked","Checked — acceptable","Issue identified","Not applicable"],"fields":[{"id":"mapDate","label":"Map observation period"},{"id":"referenceDate","label":"Reference observation period"},{"id":"interpretationUnit","label":"Reference interpretation unit"},{"id":"reviewNotes","label":"Reference review, exclusions and unresolved issues"}]}

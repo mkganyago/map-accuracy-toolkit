@@ -1,0 +1,2 @@
+import {cpSync,mkdirSync} from 'node:fs';
+const target=new URL('../frontend/public/examples/katanino/',import.meta.url);mkdirSync(target,{recursive:true});cpSync(new URL('../examples/katanino/',import.meta.url),target,{recursive:true});

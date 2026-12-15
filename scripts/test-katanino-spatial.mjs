@@ -1,0 +1,11 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+import init,{open,transformPoints} from '../frontend/node_modules/terrio-js/terrio.js';
+import {sampleFeatures,matchedPairs} from '../frontend/src/spatialCore.js';
+await init({module_or_path:fs.readFileSync(new URL('../frontend/node_modules/terrio-js/terrio_bg.wasm',import.meta.url))});
+const root=new URL('../examples/katanino/',import.meta.url),meta=JSON.parse(fs.readFileSync(new URL('data_sources.json',root))),oracle=JSON.parse(fs.readFileSync(new URL('benchmark.json',root)));
+for(const [file,hash] of Object.entries(meta.files))assert.equal(createHash('sha256').update(fs.readFileSync(new URL(file,root))).digest('hex'),hash,file);
+const r=open(fs.readFileSync(new URL('KAT_2020.tif',root)),'KAT_2020.tif'),v=open(fs.readFileSync(new URL('reference_points.zip',root)),'reference_points.zip');
+const result=await sampleFeatures({raster:r,features:v.toGeoJSON(0).features,referenceField:'new_label',sourceCRS:v.crs,targetCRS:r.crs,transformPoints});const pairs=matchedPairs(result.samples,meta.labels,meta.labels);
+assert.equal(result.included,190);assert.equal(result.excluded,0);assert.deepEqual(pairs.names,oracle.names);assert.deepEqual(pairs.matrix,oracle.matrix);
+fs.mkdirSync('/tmp/map-spatial-tests',{recursive:true});fs.writeFileSync('/tmp/map-spatial-tests/katanino-results.json',JSON.stringify(result));r.free();v.free();
+console.log('Katanino: original file hashes, actual Terrio raster/Shapefile reads, all 190 samples and the fixed independent confusion matrix passed.');

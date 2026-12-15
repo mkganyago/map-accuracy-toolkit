@@ -16,6 +16,37 @@ spec=importlib.util.spec_from_file_location('web_engine',str(ROOT/'backend/engin
 web=importlib.util.module_from_spec(spec);sys.modules[spec.name]=web;spec.loader.exec_module(web)
 
 class CoreTests(unittest.TestCase):
+    def test_katanino_fraction_oracles(self):
+        import math
+        folder=ROOT/'examples/katanino'
+        b=json.loads((folder/'benchmark.json').read_text())
+        data,records=load_pairs((folder/'paired_samples.csv').read_text())
+        self.assertEqual(data['matrix'],b['matrix']);self.assertEqual(len(records),190)
+        result=plugin.compute(plugin.Data(**data))
+        for key,(a,d) in b['overall_fractions'].items():
+            actual=1-result['overall']['Overall accuracy'] if key=='Disagreement' else result['overall'][key]
+            self.assertAlmostEqual(actual,a/d,places=12,msg=key)
+        for key,items in b['class_fractions'].items():
+            for actual,(a,d) in zip(result['class_metrics'][key],items):self.assertAlmostEqual(actual,a/d,places=12,msg=key)
+        expression=b['overall_expressions']['MCC'];self.assertAlmostEqual(result['overall']['MCC'],expression['numerator']/math.sqrt(expression['denominator_sqrt']),places=12)
+
+    def test_matching_and_original_strata(self):
+        from map_accuracy_toolkit.class_matching import match_records,matched_population
+        from map_accuracy_toolkit import assessment
+        raw=[{'map_class':'1','ref_class':'Forest'},{'map_class':'2','ref_class':'Forest'},{'map_class':'3','ref_class':'Crop'}]
+        matched=match_records(raw,{'1':'Forest','2':'Crop','3':'Crop'})
+        data,records=from_records(matched)
+        self.assertEqual(data['matrix'],[[1,1],[0,1]])
+        self.assertEqual(matched_population({'1':10,'2':20,'3':30},{'1':'Forest','2':'Crop','3':'Crop'},data['names']),[50,10])
+        self.assertEqual(records[0]['map_code'],'1')
+        with self.assertRaises(ValueError):matched_population({'1':10,'0':30},{'1':'Forest'},['Forest','Crop'])
+        with self.assertRaises(ValueError):match_records(raw,{'1':''})
+        rows=[dict(map_class='A',ref_class='A',stratum='wet'),dict(map_class='B',ref_class='A',stratum='wet'),dict(map_class='A',ref_class='B',stratum='dry'),dict(map_class='B',ref_class='B',stratum='dry')]
+        result=assessment.compute(assessment.RecordInput(names=['A','B'],matrix=[[1,1],[1,1]],records=rows,populations={'wet':20,'dry':80},reps=200))
+        self.assertAlmostEqual(result['matrix'][0][0],.1)
+        self.assertAlmostEqual(result['class_metrics']['User accuracy'][0],.2)
+        self.assertIn('F1',result['class_ci'])
+
     def test_parity(self):
         examples=[dict(names=['Forest','Crop'],matrix=[[90,10],[5,95]],weights=[8000,2000],area=10000),dict(names=['A','B','C'],matrix=[[12,3,1],[4,9,2],[2,1,8]],weights=[4,3,3],area=100)]
         for example in examples:

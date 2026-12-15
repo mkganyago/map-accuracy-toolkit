@@ -1,0 +1,33 @@
+{
+  "id": "katanino",
+  "title": "Katanino Forest Reserve, Zambia \u2014 2020",
+  "citation": "Picoli, M. (2024). Land Use and Land Cover Mapping of Katanino Forest Reserve, Zambia (2019\u20132023) (Version 1.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.11204298",
+  "doi": "10.5281/zenodo.11204298",
+  "source": "https://zenodo.org/records/11204298",
+  "version": "1.0",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+  "reference_field": "new_label",
+  "labels": {
+    "1": "Forest",
+    "2": "Non-forest"
+  },
+  "sampling_design": "unknown",
+  "independent_reference": "not declared",
+  "reference_date": "not confirmed",
+  "interpretation_unit": "not confirmed",
+  "description": "Unmodified 2020 map and original validation shapefile components. ZIP repackaging and named-class paired CSV/matrix derived by SYNTHIA for demonstration. Full-resolution containing-pixel extraction; no exclusions among 190 validation points. This sample benchmark does not establish probability sampling or population uncertainty.",
+  "files": {
+    "KAT_2020.tif": "d89b7ed935ab01007cc05be3816fbc458e31c7272016c4100f385e32413670c9",
+    "KAT_validation_samples.shp": "7770df1a22507c8cfd2afd332262f524df744c35625f0cd2d933e98319a691f3",
+    "KAT_validation_samples.shx": "eda9b1e1f59e7c9b0d4b5251ac78ae8db59f4ef5cf70a4915ecbc3c97c37a9b3",
+    "KAT_validation_samples.dbf": "d01126c8f42d8a2c3716d2141d92a5f773dd984943bc44c868ea3dc528819e98",
+    "KAT_validation_samples.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4"
+  },
+  "population_pixel_counts": {
+    "0": 9568743,
+    "1": 9067876,
+    "2": 22319343
+  },
+  "population_note": "Raster code 0 occurs but is not declared NoData in the source. Do not silently omit it. Its population is unsampled by the bundled reference points. Population weights cannot be applied to the two-class matrix until the assessment domain and missing population class have been resolved."
+}

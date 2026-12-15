@@ -102,6 +102,22 @@ def sync_engine():
     (PLUGIN / 'engine.py').write_text(source)
     shutil.copyfile(ROOT / 'LICENSE', PLUGIN / 'COPYING-engine-MIT')
 
+def sync_assessment():
+    source=(ROOT/'backend/assessment.py').read_text()
+    source=source.replace('from pydantic import Field\n','').replace('import engine','from . import engine').replace('from resampling import','from .resampling import')
+    start=source.index('class RecordInput('); end=source.index('\ndef compute',start)
+    models='''class RecordInput(engine.Data):
+    required = engine.Data.required + ('records','populations')
+    defaults = dict(engine.Data.defaults, design='record-strat', stratum_field='stratum', block_field='', seed=42)
+class RecordPlot(RecordInput):
+    required = RecordInput.required
+    defaults = dict(engine.Plot.defaults, **RecordInput.defaults)
+'''
+    source=source[:start]+models+source[end:]
+    ast.parse(source,feature_version=(3,6)); (PLUGIN/'assessment.py').write_text(source)
+    source=(ROOT/'backend/resampling.py').read_text().replace('from engine import','from .engine import')
+    ast.parse(source,feature_version=(3,6)); (PLUGIN/'resampling.py').write_text(source)
+
 def sync_help():
     js = "import {definitions,references} from './frontend/src/metricDefinitions.js'; console.log(JSON.stringify({definitions,references}));"
     bundle = json.loads(subprocess.check_output(['node','--input-type=module','-e',js],cwd=str(ROOT),text=True))
@@ -123,7 +139,10 @@ def sync_help():
 def build():
     subprocess.run(['node','scripts/sync-branding.mjs'],cwd=str(ROOT),check=True)
     sync_engine()
+    sync_assessment()
     sync_help()
+    shutil.copyfile(ROOT/'frontend/src/referenceQuality.json',PLUGIN/'reference_quality.json')
+    shutil.copytree(ROOT/'examples/katanino',PLUGIN/'examples/katanino',dirs_exist_ok=True)
     for file in PLUGIN.rglob('*.py'):
         ast.parse(file.read_text(), filename=str(file), feature_version=(3, 6))
     out = ROOT / 'qgis/releases'

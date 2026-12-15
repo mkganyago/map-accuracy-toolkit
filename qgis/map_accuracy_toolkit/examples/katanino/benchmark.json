@@ -1,0 +1,216 @@
+{
+  "id": "katanino-2020",
+  "names": [
+    "Forest",
+    "Non-forest"
+  ],
+  "matrix": [
+    [
+      88,
+      1
+    ],
+    [
+      18,
+      83
+    ]
+  ],
+  "samples": 190,
+  "overall_fractions": {
+    "Overall accuracy": [
+      171,
+      190
+    ],
+    "Disagreement": [
+      19,
+      190
+    ],
+    "Quantity": [
+      17,
+      190
+    ],
+    "Allocation": [
+      2,
+      190
+    ],
+    "Exchange": [
+      2,
+      190
+    ],
+    "Shift": [
+      0,
+      1
+    ],
+    "Kappa": [
+      7286,
+      9091
+    ],
+    "Macro F1": [
+      6493,
+      7215
+    ],
+    "Balanced accuracy": [
+      8095,
+      8904
+    ],
+    "Mean IoU": [
+      17857,
+      21828
+    ]
+  },
+  "class_fractions": {
+    "User accuracy": [
+      [
+        88,
+        89
+      ],
+      [
+        83,
+        101
+      ]
+    ],
+    "Producer accuracy": [
+      [
+        88,
+        106
+      ],
+      [
+        83,
+        84
+      ]
+    ],
+    "F1": [
+      [
+        176,
+        195
+      ],
+      [
+        166,
+        185
+      ]
+    ],
+    "IoU": [
+      [
+        88,
+        107
+      ],
+      [
+        83,
+        102
+      ]
+    ],
+    "Commission error": [
+      [
+        1,
+        89
+      ],
+      [
+        18,
+        101
+      ]
+    ],
+    "Omission error": [
+      [
+        18,
+        106
+      ],
+      [
+        1,
+        84
+      ]
+    ],
+    "Specificity": [
+      [
+        83,
+        84
+      ],
+      [
+        88,
+        106
+      ]
+    ],
+    "Adjusted proportion": [
+      [
+        106,
+        190
+      ],
+      [
+        84,
+        190
+      ]
+    ],
+    "Agreement": [
+      [
+        88,
+        190
+      ],
+      [
+        83,
+        190
+      ]
+    ],
+    "Quantity": [
+      [
+        17,
+        190
+      ],
+      [
+        17,
+        190
+      ]
+    ],
+    "Exchange": [
+      [
+        2,
+        190
+      ],
+      [
+        2,
+        190
+      ]
+    ],
+    "Shift": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "Omission disagreement": [
+      [
+        18,
+        190
+      ],
+      [
+        1,
+        190
+      ]
+    ],
+    "Commission disagreement": [
+      [
+        1,
+        190
+      ],
+      [
+        18,
+        190
+      ]
+    ]
+  },
+  "matrix_orientation": "Mapped rows / reference columns",
+  "intervals": "No population confidence-interval benchmark: original probability sampling design and population weights are not established.",
+  "verification": "All 190 sampled values and pixel indices compared independently between Terrio and Rasterio/GDAL. Metric oracles are exact integer fractions, independent of either toolkit engine.",
+  "population_pixel_counts": {
+    "0": 9568743,
+    "1": 9067876,
+    "2": 22319343
+  },
+  "overall_expressions": {
+    "MCC": {
+      "numerator": 14572,
+      "denominator_sqrt": 320152224
+    }
+  }
+}

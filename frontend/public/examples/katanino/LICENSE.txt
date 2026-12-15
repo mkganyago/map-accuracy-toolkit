@@ -1,0 +1,6 @@
+Picoli, M. (2024). Land Use and Land Cover Mapping of Katanino Forest Reserve, Zambia (2019–2023) (Version 1.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.11204298
+
+Dataset licence: Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+Credit the creator, cite the DOI, link the licence and identify changes when sharing adaptations. Original raster and shapefile components are unmodified. Repackaged ZIP and derived CSV/benchmark metadata by SYNTHIA. The dataset is supplied without warranty under its original licence.
