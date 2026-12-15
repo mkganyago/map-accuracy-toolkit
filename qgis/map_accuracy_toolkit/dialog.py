@@ -284,7 +284,7 @@ class AccuracyDialog(QDialog):
             for i in range(self.matrix.rowCount()):
                 self.matrix.setHorizontalHeaderItem(i+2,QTableWidgetItem(self.matrix.item(i,0).text()))
         if item.column() != 1:
-            self.records = []; self.record_count.setText('Matrix/class edit: paired records cleared; reimport before comparing.')
+            self.records = []; self.reference_quality.set_records([]); self.record_count.setText('Matrix/class edit: paired records cleared; reimport before comparing.')
         self.provenance = dict(self.provenance, matrix_edited=True)
         self.invalidate(); self.populate_plan()
 
@@ -318,7 +318,12 @@ class AccuracyDialog(QDialog):
                 for j in range(n): self.matrix.setItem(i,j+2,QTableWidgetItem(str(data['matrix'][i][j])))
             self.matrix.resizeColumnsToContents(); self.focus.clear(); self.focus.addItems(data['names'])
             self.records = copy.deepcopy(records or []); self.provenance = copy.deepcopy(provenance or {'operation':'Manual matrix'})
-            self.audit.setText(json.dumps(self.provenance,ensure_ascii=False))
+            summary=[self.provenance.get('operation','Manual matrix')]
+            if 'used' in self.provenance:summary.append(str(self.provenance['used'])+' observations retained')
+            if 'skipped' in self.provenance:summary.append(str(self.provenance['skipped'])+' excluded')
+            source=self.provenance.get('dataset',{})
+            if source:summary.extend([source.get('title',''),source.get('licence','')])
+            self.audit.setText(' · '.join(summary))
             self.record_count.setText('{0} retained paired records.'.format(len(self.records)))
             self.reference_quality.set_records(self.records)
             self.populate_plan()
@@ -336,7 +341,7 @@ class AccuracyDialog(QDialog):
         if not path: return
         try:
             data = load_matrix(Path(path).read_text(encoding='utf-8-sig'))
-            self.load_data(data,[],{'operation':'Matrix CSV','file':os.path.basename(path)})
+            self.load_data(data,[],{'operation':'Matrix CSV','file':os.path.basename(path)}); self.reference_quality.restore({'descriptive':True})
         except Exception as error: self.error(error)
 
     def import_pairs(self):
@@ -344,13 +349,13 @@ class AccuracyDialog(QDialog):
         if not path: return
         try:
             data,records = load_pairs(Path(path).read_text(encoding='utf-8-sig'))
-            self.load_data(data,records,{'operation':'Paired CSV','file':os.path.basename(path),'used':len(records)})
+            self.load_data(data,records,{'operation':'Paired CSV','file':os.path.basename(path),'used':len(records)}); self.reference_quality.restore({'descriptive':True})
         except Exception as error: self.error(error)
 
     def import_attributes(self):
         try:
             data,records,audit = attribute_records(self.vector.currentLayer(),self.map_field.currentField(),self.ref_field.currentField(),self.model_field.currentField(),self.block_field.currentField(),self.selected.isChecked(),self.attribute_stratum.currentField())
-            self.load_data(data,records,audit)
+            self.load_data(data,records,audit); self.reference_quality.restore({'descriptive':True})
         except Exception as error: self.error(error)
 
     def reset_matching(self, *args):
@@ -441,7 +446,7 @@ class AccuracyDialog(QDialog):
             data,records,audit = raster_records(self.points.currentLayer(),self.raster_ref.currentField(),self.raster.currentLayer(),self.band.value(),self.raster_block.currentField(),self.raster_selected.isChecked(),self.map_labels,self.reference_labels,self.raster_stratum.currentField())
             if self.raster.currentLayer().source()==str(ROOT/'examples/katanino/KAT_2020.tif'): audit['dataset']=json.loads((ROOT/'examples/katanino/data_sources.json').read_text(encoding='utf-8'))
             self.load_data(data,records,audit)
-            self.reference_quality.descriptive.setChecked(True)
+            self.reference_quality.restore({'descriptive':True})
         except Exception as error: self.error(error)
 
     def add_class(self):

@@ -16,7 +16,7 @@ class ReferenceQuality(QWidget):
             widget=QLineEdit(); widget.setMaxLength(1000); widget.textChanged.connect(changed); self.fields[entry['id']]=widget; form.addRow(entry['label'],widget)
         for entry in SCHEMA['checks']:
             widget=QComboBox(); widget.addItems(SCHEMA['statuses']); widget.setToolTip(entry['help']); widget.currentIndexChanged.connect(changed); self.checks[entry['id']]=widget; form.addRow(entry['label'],widget)
-        self.summary=QLabel(); self.summary.setWordWrap(True); layout.addWidget(self.summary); layout.addStretch()
+        self.summary=QLabel(); self.summary.setWordWrap(True); layout.addWidget(self.summary)
         for widget in self.checks.values():widget.currentIndexChanged.connect(self.update_summary)
         self.update_summary()
         self._records=[]
