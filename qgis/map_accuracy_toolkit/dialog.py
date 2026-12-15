@@ -363,14 +363,17 @@ class AccuracyDialog(QDialog):
 
     def load_katanino(self):
         try:
-            from qgis.core import QgsProject,QgsRasterLayer,QgsVectorLayer
+            from qgis.core import QgsProject,QgsRasterLayer,QgsVectorLayer,QgsPalettedRasterRenderer
             folder=ROOT/'examples/katanino'
             source=json.loads((folder/'data_sources.json').read_text(encoding='utf-8'))
             project=QgsProject.instance()
             raster=next((l for l in project.mapLayers().values() if l.source()==str(folder/'KAT_2020.tif')),None)
             points=next((l for l in project.mapLayers().values() if l.source()==str(folder/'KAT_validation_samples.shp')),None)
             if raster is None:
-                raster=QgsRasterLayer(str(folder/'KAT_2020.tif'),'Katanino 2020 classified map'); project.addMapLayer(raster)
+                raster=QgsRasterLayer(str(folder/'KAT_2020.tif'),'Katanino 2020 classified map')
+                from qgis.PyQt.QtGui import QColor
+                classes=[QgsPalettedRasterRenderer.Class(0,QColor('#e8e1d5'),'0 (meaning not confirmed)'),QgsPalettedRasterRenderer.Class(1,QColor('#008b84'),'Forest'),QgsPalettedRasterRenderer.Class(2,QColor('#d99c68'),'Non-forest')]
+                raster.setRenderer(QgsPalettedRasterRenderer(raster.dataProvider(),1,classes)); project.addMapLayer(raster)
             if points is None:
                 points=QgsVectorLayer(str(folder/'KAT_validation_samples.shp'),'Katanino validation points','ogr'); project.addMapLayer(points)
             if not raster.isValid() or not points.isValid(): raise ValueError('The bundled Katanino files could not be opened.')
