@@ -29,5 +29,12 @@
     "1": 9067876,
     "2": 22319343
   },
-  "population_note": "Raster code 0 occurs but is not declared NoData in the source. Do not silently omit it. Its population is unsampled by the bundled reference points. Population weights cannot be applied to the two-class matrix until the assessment domain and missing population class have been resolved."
+  "population_note": "Raster code 0 occurs but is not declared NoData in the source. Do not silently omit it. Its population is unsampled by the bundled reference points. Population weights cannot be applied to the two-class matrix until the assessment domain and missing population class have been resolved.",
+  "upstream_md5": {
+    "KAT_2020.tif": "1e67cb714c50af6e469e9df532a45ffa",
+    "KAT_validation_samples.dbf": "658e10fd74af1f80439f768d1994be0e",
+    "KAT_validation_samples.prj": "c742bee3d4edfc2948a2ad08de1790a5",
+    "KAT_validation_samples.shp": "c2804b65be1a53054289b9dd88774388",
+    "KAT_validation_samples.shx": "bf15f2f9310f3d8b2cb286c1873050ac"
+  }
 }

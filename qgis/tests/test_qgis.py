@@ -232,6 +232,32 @@ class QgisTests(unittest.TestCase):
         with patch('map_accuracy_toolkit.dialog.QFileDialog.getOpenFileName',return_value=(path,'')):dialog.load_session()
         self.assertEqual(dialog.reference_quality.checks['dates'].currentText(),'Issue identified')
         self.assertEqual(dialog.map_labels,{'1':'Forest','2':'Non-forest'})
+        dialog.show();dialog.tabs.setCurrentWidget(dialog.map_preview)
+        for _ in range(10):app.processEvents();time.sleep(.02)
+        folder=ROOT/'qgis/test-artifacts';folder.mkdir(exist_ok=True)
+        dialog.grab().save(str(folder/'qgis-katanino.png'))
+        dialog.tabs.setCurrentWidget(dialog.quality_scroll);app.processEvents()
+        dialog.grab().save(str(folder/'qgis-reference-quality.png'))
+        dialog.dispose();dialog.close();iface.window.close()
+
+
+    def test_class_matching_and_population_controls(self):
+        from qgis.PyQt.QtWidgets import QDialog,QTableWidget
+        iface=Iface();dialog=AccuracyDialog(iface)
+        dialog.raster.setLayer(self.raster);dialog.points.setLayer(self.points);dialog.raster_ref.setField('ref')
+        def accept_matching(window):
+            table=window.findChild(QTableWidget)
+            for i in range(table.rowCount()):table.item(i,2).setText('Forest' if table.item(i,1).text()=='1' else 'Crop')
+            return QDialog.Accepted
+        with patch('map_accuracy_toolkit.dialog.QDialog.exec_',accept_matching):dialog.configure_class_matching()
+        self.assertEqual(dialog.map_labels,{'1':'Forest','2':'Crop'})
+        dialog.import_raster();self.assertEqual(dialog.collect()['names'],['Crop','Forest'])
+        original=dialog.collect()
+        with patch('map_accuracy_toolkit.dialog.QDialog.exec_',return_value=QDialog.Rejected):dialog.calculate_population()
+        self.assertEqual(dialog.collect(),original)
+        with patch('map_accuracy_toolkit.dialog.QDialog.exec_',return_value=QDialog.Accepted):dialog.calculate_population()
+        self.assertEqual(dialog.collect()['weights'],[1,2]);self.assertEqual(dialog.collect()['design'],'srs')
+        self.assertEqual(dialog.provenance['population_count']['valid_pixels'],3)
         dialog.dispose();dialog.close();iface.window.close()
 
     def test_population_masks_zero_cancellation_and_matching(self):
