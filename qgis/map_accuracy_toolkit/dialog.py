@@ -113,7 +113,8 @@ class AccuracyDialog(QDialog):
             row,col=divmod(index,3);settings.addWidget(QLabel(label),row,col*2);settings.addWidget(widget,row,col*2+1)
         layout.addLayout(settings)
         self.tabs = QTabWidget(); self.tabs.setMinimumHeight(480); self.tabs.setUsesScrollButtons(True); layout.addWidget(self.tabs,1)
-        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._quality_tab(); self._map_tab(); self._help_tab(); self._disclaimer_tab()
+        self._help_tab(); self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._quality_tab(); self._map_tab(); self._disclaimer_tab()
+        self.tabs.setCurrentWidget(self.input_page)
         bottom = QHBoxLayout()
         self.status = QLabel('Load data and run analysis.'); self.status.setWordWrap(True)
         self.progress = QProgressBar(); self.progress.setRange(0,0); self.progress.setMaximumWidth(110); self.progress.hide()
@@ -125,6 +126,7 @@ class AccuracyDialog(QDialog):
         self.area.valueChanged.connect(self.invalidate); self.units.textChanged.connect(self.invalidate)
         self.workspace_scroll.setWidget(self.workspace)
         for i in range(self.tabs.count()):self.tab_selector.addItem(self.tabs.tabText(i).replace('&&','&'))
+        self.tab_selector.setCurrentIndex(self.tabs.currentIndex())
         self.tab_selector.currentIndexChanged.connect(self.tabs.setCurrentIndex)
         self.tabs.currentChanged.connect(self._workspace_tab_changed)
         self.load_data(copy.deepcopy(PRACTICE),[],{'operation':'Teaching example'})
@@ -144,13 +146,10 @@ class AccuracyDialog(QDialog):
         row.addWidget(widget); return widget
 
     def _input_tab(self):
-        page = QWidget(); layout = QVBoxLayout(page)
+        page = QWidget(); self.input_page=page; layout = QVBoxLayout(page)
         toolbar = QHBoxLayout()
         for text,handler in [('Load Forest/Crop example',self.practice),('Import matrix CSV',self.import_matrix),('Import paired CSV',self.import_pairs),('Export matrix CSV',self.export_matrix),('Save session',self.save_session),('Load session',self.load_session)]: self.button(text,handler,toolbar)
         layout.addLayout(toolbar)
-        demos=QHBoxLayout()
-        self.button('Load Katanino 2020 demo',self.load_katanino,demos)
-        citation=QLabel('<a href="https://doi.org/10.5281/zenodo.11204298">Picoli (2024), Katanino · CC BY 4.0</a>'); citation.setOpenExternalLinks(True); demos.addWidget(citation); demos.addStretch(); layout.addLayout(demos)
         self.source_tabs = QTabWidget()
         attrs = QWidget(); form = QFormLayout(attrs)
         self.vector = QgsMapLayerComboBox(); self.vector.setFilters(QgsMapLayerProxyModel.VectorLayer)
@@ -161,6 +160,17 @@ class AccuracyDialog(QDialog):
         for label,widget in [('Vector / table layer',self.vector),('Mapped class',self.map_field),('Reference class',self.ref_field),('Original stratum (optional)',self.attribute_stratum),('Model B (optional)',self.model_field),('Block ID (optional)',self.block_field),('',self.selected)]: form.addRow(label,widget)
         self.vector.layerChanged.connect(self._vector_changed); self._vector_changed(self.vector.currentLayer())
         import_button = QPushButton('Import layer field pairs'); import_button.clicked.connect(self.import_attributes); form.addRow(import_button)
+        self.raster_page=QWidget();raster_layout=QVBoxLayout(self.raster_page)
+        intro=QHBoxLayout();flow=QLabel('RASTER + REFERENCE POINTS → PAIRED CSV → CONFUSION MATRIX');flow.setWordWrap(True)
+        flow.setStyleSheet('font-weight:bold;color:#007b78');intro.addWidget(flow,1)
+        self.raster_help_button=QPushButton();self.raster_help_button.setIcon(QIcon(str(ROOT/'info.svg')))
+        self.raster_help_button.setAccessibleName('About Classification Raster Analysis')
+        self.raster_help_button.setToolTip('Workflow, supported inputs and sampling details')
+        self.raster_help_button.clicked.connect(self.show_raster_help);intro.addWidget(self.raster_help_button)
+        raster_layout.addLayout(intro)
+        demos=QHBoxLayout()
+        self.button('Load Katanino 2020 demo',self.load_katanino,demos)
+        citation=QLabel('<a href="https://doi.org/10.5281/zenodo.11204298">Picoli (2024), Katanino · CC BY 4.0</a>'); citation.setOpenExternalLinks(True); demos.addWidget(citation); demos.addStretch(); raster_layout.addLayout(demos)
         rasters = QWidget(); rf = QFormLayout(rasters)
         self.points = QgsMapLayerComboBox(); self.points.setFilters(QgsMapLayerProxyModel.PointLayer)
         self.raster = QgsMapLayerComboBox(); self.raster.setFilters(QgsMapLayerProxyModel.RasterLayer)
@@ -169,14 +179,14 @@ class AccuracyDialog(QDialog):
         self.band = QSpinBox(); self.band.setRange(1,10000)
         self.raster_selected = QCheckBox('Selected reference points only')
         for label,widget in [('Reference points',self.points),('Reference class field',self.raster_ref),('Original stratum field (optional)',self.raster_stratum),('Block ID (optional)',self.raster_block),('Classified raster',self.raster),('Raster band',self.band),('',self.raster_selected)]: rf.addRow(label,widget)
-        note = QLabel('Use Match class codes to give equivalent map/reference codes a common name. Points are transformed to the raster CRS. NoData and outside points are excluded and counted. Source layers are not modified.'); note.setWordWrap(True); rf.addRow(note)
         matching=QPushButton('Match class codes'); matching.clicked.connect(self.configure_class_matching); rf.addRow(matching)
         population=QPushButton('Calculate raster population sizes'); population.clicked.connect(self.calculate_population); rf.addRow(population)
         export_pairs=QPushButton('Export current paired CSV'); export_pairs.clicked.connect(self.export_pairs); rf.addRow(export_pairs)
         sample_button = QPushButton('Sample raster at reference points'); sample_button.clicked.connect(self.import_raster); rf.addRow(sample_button)
         self.raster_source_scroll=QScrollArea(); self.raster_source_scroll.setWidgetResizable(True); self.raster_source_scroll.setWidget(rasters)
         self.attribute_source_scroll=QScrollArea(); self.attribute_source_scroll.setWidgetResizable(True); self.attribute_source_scroll.setWidget(attrs)
-        self.source_tabs.addTab(self.attribute_source_scroll,'QGIS attribute pairs'); self.source_tabs.addTab(self.raster_source_scroll,'Raster at reference points')
+        self.source_tabs.addTab(self.attribute_source_scroll,'QGIS attribute pairs')
+        raster_layout.addWidget(self.raster_source_scroll,1)
         self.source_tabs.setMaximumHeight(295); layout.addWidget(self.source_tabs)
         self.audit = QLabel(''); self.audit.setWordWrap(True); layout.addWidget(self.audit)
         row = QHBoxLayout()
@@ -184,10 +194,25 @@ class AccuracyDialog(QDialog):
         row.addStretch(); layout.addLayout(row)
         self.matrix = QTableWidget(); self.matrix.setSelectionBehavior(QAbstractItemView.SelectRows); self.matrix.setSelectionMode(QAbstractItemView.SingleSelection)
         self.matrix.itemChanged.connect(self._matrix_changed); layout.addWidget(self.matrix,1)
+        self.tabs.addTab(self.raster_page,'Classification Raster Analysis')
         self.tabs.addTab(page,'Data && matrix')
 
+    def show_raster_help(self):
+        dialog=QDialog(self);dialog.setWindowTitle('Classification Raster Analysis');dialog.setStyleSheet(STYLE)
+        layout=QVBoxLayout(dialog)
+        browser=QTextBrowser();browser.setAccessibleName('Classification Raster Analysis instructions');browser.setMinimumSize(0,0)
+        sections=[('Workflow','Select a classified raster, reference point layer, reference class field and raster band. Use Match class codes to give equivalent map/reference codes a common name. Choose Sample raster at reference points to populate Data & matrix, then Run analysis.'),
+            ('Inputs and sampling','Use a categorical raster and single-point geometries from layers already open in QGIS. File formats depend on the installed QGIS data providers. Points are transformed to the raster CRS and the original full-resolution containing pixel is sampled without interpolation. NoData, outside points and missing labels are excluded and counted. Source layers are not modified. Non-integer raster values and multipart points are rejected.'),
+            ('Sampling fields and population sizes','Original stratum and spatial block fields are optional. Selected reference points only limits sampling to the selected features. Population pixel counts cover the entire raster and respect its masks and QGIS NoData settings. Review class coverage and the actual sampling design before applying population weights; pixel counts are not physical land areas.'),
+            ('Demo data and exports','Load Katanino 2020 demo to reproduce 190 observations, matrix [[88, 1], [18, 83]] and 90% descriptive overall accuracy. Picoli (2024), Zenodo DOI 10.5281/zenodo.11204298, CC BY 4.0. The reference sampling design is undocumented and the valid code-0 population is unsampled. Export current paired CSV retains raw codes and common class names for use in the online toolkit.')]
+        browser.setHtml('<style>h2,h3{color:#007b78}p{margin-top:8px;margin-bottom:14px}</style><h2>Classification Raster Analysis</h2>'+''.join('<h3>'+html.escape(title)+'</h3><p>'+html.escape(text)+'</p>' for title,text in sections))
+        layout.addWidget(browser,1)
+        close=QDialogButtonBox(QDialogButtonBox.Close);close.rejected.connect(dialog.reject);layout.addWidget(close)
+        screen=QApplication.desktop().availableGeometry(self);dialog.resize(min(780,int(screen.width()*.9)),min(650,int(screen.height()*.9)))
+        dialog.exec_()
+
     def _metrics_tab(self):
-        page = QWidget(); layout = QVBoxLayout(page); toolbar = QHBoxLayout()
+        page = QWidget(); self.metrics_page=page; layout = QVBoxLayout(page); toolbar = QHBoxLayout()
         self.button('Select all',lambda:self.select_metrics(True),toolbar); self.button('Clear all',lambda:self.select_metrics(False),toolbar)
         self.button('ⓘ Formula and reference',self.selected_metric_help,toolbar)
         self.button('Export selected CSV',self.export_metrics,toolbar); self.button('Export JSON',self.export_json,toolbar); self.button('Export HTML report',self.export_html,toolbar)
@@ -200,7 +225,7 @@ class AccuracyDialog(QDialog):
         self.tabs.addTab(page,'Metrics')
 
     def _figures_tab(self):
-        page = QWidget(); layout = QVBoxLayout(page); form = QGridLayout()
+        page = QWidget(); self.figures_page=page; layout = QVBoxLayout(page); form = QGridLayout()
         self.chart = QComboBox()
         for key,label in CHARTS: self.chart.addItem(label,key)
         self.palette = QComboBox(); self.palette.addItems(['YlOrBr','Oranges','viridis','cividis','tab10','Set2','magma','plasma','coolwarm','RdYlBu'])
@@ -256,13 +281,13 @@ class AccuracyDialog(QDialog):
         self.tabs.addTab(page,'Model comparison')
 
     def _help_tab(self):
-        page = QWidget(); layout = QVBoxLayout(page)
+        page = QWidget(); self.tutorial_page=page; layout = QVBoxLayout(page)
         self.help_browser = QTextBrowser(); self.help_browser.setOpenExternalLinks(True); self.help_browser.setSource(QUrl.fromLocalFile(str(ROOT/'help/index.html'))); layout.addWidget(self.help_browser)
         row = QHBoxLayout(); self.button('Open offline guide in browser',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT/'help/index.html'))),row)
         self.button('Open illustrated web tutorial',lambda:QDesktopServices.openUrl(QUrl('https://mkganyago.github.io/map-accuracy-toolkit/#tutorial')),row)
         layout.addLayout(row)
         support=QLabel('Contact SYNTHIA: <a href="'+CONTACT_URL+'">'+CONTACT+'</a>');support.setOpenExternalLinks(True);layout.addWidget(support)
-        self.tabs.addTab(page,'Tutorial && references')
+        self.tabs.addTab(page,'Tutorial')
 
     def _disclaimer_tab(self):
         self.disclaimer_page=DisclaimerPage(self)
@@ -416,7 +441,7 @@ class AccuracyDialog(QDialog):
             data,records,audit=raster_records(points,'new_label',raster,1,map_labels=self.map_labels,reference_labels=self.reference_labels)
             audit['dataset']=source
             self.load_data(data,records,audit); self.reference_quality.restore({'descriptive':True,'mapDate':'2020','referenceDate':'Not confirmed','interpretationUnit':'Not confirmed','reviewNotes':'Published validation labels; source sampling design and independence not established. Raw-count benchmark only. Source raster code 0 is not declared NoData and must not be silently omitted from population counts.'})
-            self.run_analysis()
+            self.tabs.setCurrentWidget(self.input_page);self.run_analysis()
         except Exception as error: self.error(error)
 
     def configure_class_matching(self):
@@ -483,7 +508,7 @@ class AccuracyDialog(QDialog):
             data,records,audit = raster_records(self.points.currentLayer(),self.raster_ref.currentField(),self.raster.currentLayer(),self.band.value(),self.raster_block.currentField(),self.raster_selected.isChecked(),self.map_labels,self.reference_labels,self.raster_stratum.currentField())
             if self.raster.currentLayer().source()==str(ROOT/'examples/katanino/KAT_2020.tif'): audit['dataset']=json.loads((ROOT/'examples/katanino/data_sources.json').read_text(encoding='utf-8'))
             self.load_data(data,records,audit)
-            self.reference_quality.restore({'descriptive':True})
+            self.reference_quality.restore({'descriptive':True});self.tabs.setCurrentWidget(self.input_page)
         except Exception as error: self.error(error)
 
     def add_class(self):

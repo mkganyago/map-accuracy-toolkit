@@ -39,7 +39,7 @@ class DisclaimerDialog(QDialog):
         brand=QLabel('Map Accuracy Toolkit · Beta by SYNTHIA');brand.setStyleSheet('font-weight:bold;color:#007b78');layout.addWidget(brand)
         intro=QLabel('Please read and accept this disclaimer before using the QGIS toolkit.');intro.setWordWrap(True);layout.addWidget(intro)
         self.page=DisclaimerPage(self);layout.addWidget(self.page,1)
-        note=QLabel('Acceptance is remembered in this QGIS profile. The full notice remains available in the Disclaimer tab after Tutorial & references.');note.setWordWrap(True);layout.addWidget(note)
+        note=QLabel('Acceptance is remembered in this QGIS profile. The full notice remains available in the dedicated Disclaimer tab.');note.setWordWrap(True);layout.addWidget(note)
         row=QHBoxLayout();row.addStretch()
         self.close_button=QPushButton('Close');self.close_button.setAutoDefault(False);self.close_button.clicked.connect(self.reject);row.addWidget(self.close_button)
         self.accept_button=QPushButton('I have read and accept');self.accept_button.setAutoDefault(False);self.accept_button.setStyleSheet('background:#a74627;color:white;font-weight:bold');self.accept_button.clicked.connect(self.accept);row.addWidget(self.accept_button);layout.addLayout(row)
