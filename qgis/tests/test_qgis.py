@@ -175,8 +175,8 @@ class QgisTests(unittest.TestCase):
         dialog.run_plan();wait_task(dialog);self.assertIsNotNone(dialog.plan)
         print('Testing cancellation',flush=True)
         applied=[];dialog._submit('Cancel test',lambda:time.sleep(.15) or 1,applied.append)
-        self.assertFalse(dialog.mode.isEnabled());dialog.cancel_task();wait_task(dialog)
-        self.assertEqual(applied,[]);self.assertTrue(dialog.mode.isEnabled())
+        self.assertFalse(dialog.mode.isEnabled());self.assertFalse(dialog.tab_selector.isEnabled());dialog.cancel_task();wait_task(dialog)
+        self.assertEqual(applied,[]);self.assertTrue(dialog.mode.isEnabled());self.assertTrue(dialog.tab_selector.isEnabled())
         dialog.dispose();dialog.close();iface.window.close()
 
     def test_disclaimer_acceptance_and_tab(self):

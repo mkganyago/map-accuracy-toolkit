@@ -514,7 +514,7 @@ class AccuracyDialog(QDialog):
     def _submit(self, description, operation, finished):
         if self._task is not None: self.status.setText('A task is already running. Wait or cancel it.'); return
         self.run_button.setEnabled(False); self.cancel.setEnabled(True); self.tabs.setEnabled(False);
-        for control in (self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(False)
+        for control in (self.tab_selector,self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(False)
         self.progress.show(); self.status.setText(description)
         # QGIS/Qt objects remain on the GUI thread. Workers see only copied Python values.
         def work(task):
@@ -525,7 +525,7 @@ class AccuracyDialog(QDialog):
             if self._disposed: return
             was_cancelled = self._task is not None and self._task.isCanceled()
             self._task=None; self.run_button.setEnabled(True); self.cancel.setEnabled(False); self.tabs.setEnabled(True); self.progress.hide()
-            for control in (self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(True)
+            for control in (self.tab_selector,self.mode,self.design,self.area,self.units,self.reps): control.setEnabled(True)
             self.reps.setEnabled(self.mode.currentData() != 'change' and not self.reference_quality.descriptive.isChecked())
             if was_cancelled: self.status.setText('Task cancelled; no results applied.')
             elif exception is not None: self.error(exception)
