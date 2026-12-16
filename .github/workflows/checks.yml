@@ -37,4 +37,5 @@ jobs:
           done
           node scripts/test-disclaimer-browser.mjs
           node scripts/test-sidebar-browser.mjs
+          node scripts/test-project-actions-browser.mjs
           node scripts/test-katanino-browser.mjs

@@ -1,3 +1,4 @@
+import {navigateWorkspace} from './browser-navigation.mjs';
 import {acceptDisclaimer} from './browser-disclaimer.mjs';
 /** Exercise actual browser Python, threshold inspection, imports, multi-curve ranking,
  * exports, and responsive layout. Start a Pages preview on 4173 first. */
@@ -12,7 +13,7 @@ try {
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.TOC_APP_URL||'http://127.0.0.1:4173/');await acceptDisclaimer(page);
  await page.getByText('Analysis ready',{exact:true}).waitFor({timeout:180000});
- const nav=name=>page.locator('aside').getByRole('button',{name,exact:true}).click();
+ const nav=name=>navigateWorkspace(page,name);
  await nav('TOC curves');
  await page.getByRole('button',{name:'Load Liu & Pontius example',exact:true}).click();
  await page.getByLabel('Population size for stratum 1',{exact:true}).waitFor({timeout:90000});
@@ -30,7 +31,7 @@ try {
  assert.match(await page.locator('.toc-info-dialog[open]').innerText(),/parallelogram/);
  await page.keyboard.press('Escape');
  await page.getByLabel('How TOC Hits is calculated',{exact:true}).click();await page.getByRole('dialog',{name:'TOC Hits: formula and reference',exact:true}).waitFor();await page.keyboard.press('Escape');
- await nav('Overview');await nav('TOC curves');assert.equal(await page.getByLabel('TOC threshold rank',{exact:true}).inputValue(),'4');
+ await nav('Assessment overview');await nav('TOC curves');assert.equal(await page.getByLabel('TOC threshold rank',{exact:true}).inputValue(),'4');
  for (const [label,path] of [['Export TOC PNG · 300 dpi','/tmp/toc-browser-export.png'],['Export TOC JPEG · 300 dpi','/tmp/toc-browser-export.jpg'],['Export all TOC thresholds CSV','/tmp/toc-browser-thresholds.csv'],['Export TOC analysis JSON','/tmp/toc-browser-analysis.json']]) {
   const promise=page.waitForEvent('download');await page.getByRole('button',{name:label,exact:true}).click();const download=await promise;await download.saveAs(path);
  }

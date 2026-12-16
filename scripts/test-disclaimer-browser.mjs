@@ -29,7 +29,7 @@ try{
  const download=page.waitForEvent('download');await page.getByRole('link',{name:'Download the disclaimer',exact:true}).click();const file=await download;assert.equal(file.suggestedFilename(),'disclaimer.txt');
  if(process.env.DISCLAIMER_CAPTURE)await page.screenshot({path:'/tmp/toolkit-disclaimer-page.png',fullPage:true});
  await page.reload();await page.locator('#platform-disclaimer').waitFor();assert.equal(await modal.count(),0);
- for(const tab of ['Overview','References','Data & matrix']){await page.locator('aside').getByRole('button',{name:tab,exact:true}).click();assert.equal(await page.locator('#platform-disclaimer').count(),0)}
+ for(const tab of ['Assessment overview','References','Confusion matrix']){await page.locator('aside').getByRole('button',{name:tab,exact:true}).click();assert.equal(await page.locator('#platform-disclaimer').count(),0)}
  await page.locator('.footer-legal').click();await page.locator('#platform-disclaimer').waitFor();
  // A changed notice version must not inherit an earlier acceptance.
  await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({version:'older wording'})),key);await page.reload();await modal.waitFor();

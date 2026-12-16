@@ -8,17 +8,19 @@ Open **Classification Raster Analysis**, load your raster and reference points, 
 
 ## Declare the original sampling design
 
-On **Data & matrix**, declare whether the sample was simple random, stratified random by current map class, stratified by original sampling strata, systematic, purposive, unknown, or a census. Supply independent reference source/date details. Unknown, purposive, systematic and census declarations suppress the toolkit's population sampling intervals; systematic designs need a suitable estimator outside this implementation.
+On **Confusion matrix**, declare whether the sample was simple random, stratified random by current map class, stratified by original sampling strata, systematic, purposive, unknown, or a census. Supply independent reference source/date details. Unknown, purposive, systematic and census declarations suppress the toolkit's population sampling intervals; systematic designs need a suitable estimator outside this implementation.
 
 For original sampling strata, retain stratum IDs in the paired observations and enter population sizes in consistent units. These strata may differ from the current map classes. For stratum h, estimate joint population proportion p_ij = sum_h (N_h / sum_h N_h) (n_hij / n_h). Marginal proportions, adjusted area and accuracy ratios derive from this weighted joint table. Every positive-population stratum must be sampled. The matrix must match the paired records. Optional 100–1,000 percentile bootstrap resamples operate within strata, with optional nested spatial blocks and fixed stratum populations. No finite-population correction is applied; block resampling is an approximation, not a general complex-survey estimator.
 
 ## Save and restore an assessment
 
-**Projects** saves a ZIP with matrix inputs, paired records, sampling declarations, display settings, selected metrics, TOC data/settings, generated points, report details, and data sources and processing history. Completed analyses are recalculated when restored. Figures can be regenerated from saved settings. Optionally attach original local raster/vector files; without them, cached results remain usable but further extraction requires reopening the sources. Remote URLs are retained and reopened. Do not distribute sensitive observations or private access URLs unintentionally. ZIP input and expanded-size limits protect browser memory.
+Use **New**, **Open** and **Save** in the header from any page. New asks before clearing the current assessment and starts with an empty two-class matrix; Open reads an existing project ZIP.
+
+**Save** in the header saves a ZIP with matrix inputs, paired records, sampling declarations, display settings, selected metrics, TOC data/settings, generated points, report details, and data sources and processing history. Completed analyses are recalculated when restored. Figures can be regenerated from saved settings. Optionally attach original local raster/vector files; without them, cached results remain usable but further extraction requires reopening the sources. Remote URLs are retained and reopened. Do not distribute sensitive observations or private access URLs unintentionally. ZIP input and expanded-size limits protect browser memory.
 
 ## Export a report
 
-**Reports** downloads self-contained HTML or PDF with selected estimates and intervals, class results, count matrix, figures, methods, design declarations, checks, data sources and processing history, references, Beta identification and disclaimer. Add author, organisation and assessment notes before export. A report requires a current calculated matrix assessment; a current TOC analysis is included when available. Numerical undefined values are labelled explicitly. Data processing stays in the browser; the first PDF export downloads its bundled font.
+**Assessment report** downloads self-contained HTML or PDF with selected estimates and intervals, class results, count matrix, figures, methods, design declarations, checks, data sources and processing history, references, Beta identification and disclaimer. Add author, organisation and assessment notes before export. A report requires a current calculated matrix assessment; a current TOC analysis is included when available. Numerical undefined values are labelled explicitly. Data processing stays in the browser; the first PDF export downloads its bundled font.
 
 ## Sample continuous indices for TOC
 

@@ -29,7 +29,7 @@ try{
  for(const [width,height] of [[1280,720],[1024,600],[768,480],[640,400]]){
   await page.setViewportSize({width,height});await sidebar.evaluate(el=>el.scrollTop=0);const before=await page.evaluate(()=>window.scrollY);
   assert(await sidebar.evaluate(el=>el.scrollHeight>el.clientHeight),'Expected scrollable sidebar');
-  const first=await sidebar.getByRole('button',{name:'Overview',exact:true}).boundingBox();assert(first.height>=36,'Menu rows must not shrink to fit');
+  const first=await sidebar.getByRole('button',{name:'Assessment overview',exact:true}).boundingBox();assert(first.height>=36,'Menu rows must not shrink to fit');
   await sidebar.hover();await page.mouse.wheel(0,1500);await page.waitForTimeout(150);assert(await sidebar.evaluate(el=>el.scrollTop>0));assert.equal(await page.evaluate(()=>window.scrollY),before,'Menu scrolling moved the page');
   await last.click();assert.equal(new URL(page.url()).hash,'#disclaimer');const panel=await sidebar.boundingBox(),button=await last.boundingBox();assert(button.y>=panel.y&&button.y+button.height<=panel.y+panel.height+1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);

@@ -69,3 +69,23 @@ button.metric-info-button:hover{background:#f0dfcc;color:#87351f}
 .shell>aside>.nav svg{flex-shrink:0}
 .shell>aside:focus-visible{outline:2px solid #00aaa5;outline-offset:-3px}
 @media(max-width:600px){.shell>aside{height:auto;max-height:100dvh;overflow-x:auto;overflow-y:hidden;scrollbar-gutter:auto;overscroll-behavior-x:contain}.shell>aside>.nav{white-space:nowrap}}
+/* Assessment stages and project actions stay reachable throughout the workspace. */
+.navgroup-label{margin:18px 12px 8px;color:#c6a98e;line-height:1.5;text-transform:uppercase}
+.sidebar-brand+.navgroup-label{margin-top:0}
+.shell>aside>.nav{padding:10px 12px;margin-bottom:2px;min-height:40px}
+.shell>main>header{position:sticky;top:0;z-index:1100;height:auto;min-height:82px;flex-wrap:wrap;gap:12px;padding:14px 24px}
+.shell>main>header>.header-brand{width:280px;flex:0 1 280px}
+.shell>main>header>.crumb{display:none}
+.header-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-left:auto;min-width:0}
+.project-actions{display:flex;align-items:center;gap:6px;max-width:100%}
+.project-actions>button{padding:8px 10px;white-space:nowrap}
+.header-tools .headeractions{width:auto;margin:0;flex-wrap:wrap}
+.project-source-choice{display:flex;align-items:flex-start;gap:9px;line-height:1.6}
+.project-source-choice input{flex-shrink:0;margin-top:3px}
+.project-dialog .metric-dialog-body{padding-top:12px}
+.project-dialog .metric-dialog-header h2{margin:0}
+.project-feedback{display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere}
+.project-feedback>span{flex:1;min-width:0}
+.project-feedback>button{flex-shrink:0;padding:2px 8px}
+@media(max-width:600px){.navgroup-label{display:none}.shell>aside>.nav{padding:10px 9px;margin:0}.shell>main>header{padding:10px 12px;gap:9px}.shell>main>header>.header-brand{width:100%;flex:1 0 100%}.header-tools{width:100%;margin:0;gap:9px}.project-actions{width:100%}.project-actions>button{flex:1}.header-tools .headeractions{width:100%;justify-content:space-between}.project-dialog{max-height:calc(100dvh - 24px)}}
+.workflow span{white-space:nowrap;font-size:16px}
