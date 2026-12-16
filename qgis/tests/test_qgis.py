@@ -114,14 +114,18 @@ class QgisTests(unittest.TestCase):
         dialog.dispose();dialog.close();iface.window.close()
 
     def test_tutorial_first_and_classification_information(self):
-        from qgis.PyQt.QtCore import QTimer
+        from qgis.PyQt.QtCore import QTimer,QPoint
         from qgis.PyQt.QtWidgets import QTextBrowser,QLabel
         iface=Iface();dialog=AccuracyDialog(iface);dialog.show();app.processEvents()
         self.assertEqual(dialog.tabs.tabText(0),'Tutorial')
         self.assertEqual(dialog.tab_selector.itemText(0),'Tutorial')
         self.assertEqual(dialog.tabs.tabText(1),'Classification Raster Analysis')
         self.assertEqual(dialog.tab_selector.itemText(1),'Classification Raster Analysis')
-        dialog.tabs.setCurrentWidget(dialog.raster_page);app.processEvents()
+        dialog.tabs.setCurrentWidget(dialog.raster_page)
+        for _ in range(5):app.processEvents()
+        help_position=dialog.raster_help_button.mapTo(dialog.workspace_scroll.viewport(),QPoint(0,0))
+        self.assertTrue(dialog.workspace_scroll.viewport().rect().contains(help_position))
+        self.assertTrue(dialog.workspace_scroll.viewport().rect().contains(help_position+QPoint(dialog.raster_help_button.width()-1,dialog.raster_help_button.height()-1)))
         dialog.raster.setLayer(self.raster);dialog.points.setLayer(self.points);dialog.raster_ref.setField('ref');dialog.band.setValue(1)
         before=dialog.collect();seen=[];timer=QTimer();timer.setSingleShot(True)
         folder=ROOT/'qgis/test-artifacts';folder.mkdir(exist_ok=True)
@@ -146,6 +150,12 @@ class QgisTests(unittest.TestCase):
         while block.isValid():
             lines=block.layout()
             for i in range(1,lines.lineCount()):self.assertGreaterEqual(lines.lineAt(i).y()-lines.lineAt(i-1).y(),8)
+            fragment=block.begin()
+            while not fragment.atEnd():
+                item=fragment.fragment()
+                if item.isValid() and item.charFormat().isImageFormat():
+                    image=item.charFormat().toImageFormat();self.assertGreater(image.width(),0);self.assertLessEqual(image.width(),520);self.assertGreater(image.height(),0)
+                fragment+=1
             block=block.next()
         dialog.grab().save(str(folder/'qgis-tutorial-first.png'))
         dialog.dispose();dialog.close();iface.window.close()

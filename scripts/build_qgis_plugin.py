@@ -4,6 +4,8 @@ import configparser
 import hashlib
 import html
 import json
+import re
+import struct
 import shutil
 import subprocess
 import zipfile
@@ -128,6 +130,20 @@ def sync_help():
     for file in (ROOT / 'frontend/public/tutorial').iterdir():
         shutil.copyfile(file, target / file.name)
     intro = (ROOT / 'qgis/tutorial_body.html').read_text()
+    # QTextBrowser ignores responsive image CSS; explicit dimensions prevent
+    # full-resolution screenshots and the logo from obscuring the tutorial.
+    def bounded_image(match):
+        tag=match.group(0);path=(target/match.group(1)).resolve()
+        if not path.is_file():return tag
+        header=path.read_bytes()[:24]
+        if header[:8]!=b'\x89PNG\r\n\x1a\n':return tag
+        w,h=struct.unpack('>II',header[16:24])
+        width=min(w,360 if 'branding/' in match.group(1) else 520)
+        height=max(1,round(h*width/w))
+        tag=re.sub(r'\s(?:width|height)="[^"]*"','',tag)
+        return tag[:-1]+' width="'+str(width)+'" height="'+str(height)+'">'
+    intro=re.sub(r'<img\b[^>]*\bsrc="([^"]+)"[^>]*>',bounded_image,intro)
+
     metric_html = []
     for name, item in bundle['definitions'].items():
         formula = item['formula'] + ('\nClass: '+item['classFormula'] if item.get('classFormula') else '')
