@@ -1,3 +1,4 @@
+import {acceptDisclaimer} from './browser-disclaimer.mjs';
 /** Run against a local Pages build: npm run tutorial:screenshots --prefix frontend.
  * Install Chromium once with: cd frontend && npx playwright install chromium
  * The script replaces only the documented teaching screenshots and uses no private data.
@@ -15,7 +16,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 960 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(process.env.TUTORIAL_APP_URL || 'http://127.0.0.1:4173');
+  await page.goto(process.env.TUTORIAL_APP_URL || 'http://127.0.0.1:4173');await acceptDisclaimer(page);
   await page.getByText('Analysis ready', { exact: true }).waitFor({ timeout: 180000 });
   const navigate = async name => { await page.locator('aside').getByRole('button', { name, exact: true }).click(); };
   const ready = async () => page.getByText('Analysis ready', { exact: true }).waitFor();

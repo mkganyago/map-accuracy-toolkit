@@ -1,3 +1,4 @@
+import {acceptDisclaimer} from './browser-disclaimer.mjs';
 /** Exercise actual browser Python, threshold inspection, imports, multi-curve ranking,
  * exports, and responsive layout. Start a Pages preview on 4173 first. */
 import {createRequire} from 'node:module';
@@ -9,7 +10,7 @@ const browser=await chromium.launch({headless:true,channel:'chromium'});
 try {
  const page=await browser.newPage({viewport:{width:1280,height:960}});const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(process.env.TOC_APP_URL||'http://127.0.0.1:4173/');
+ await page.goto(process.env.TOC_APP_URL||'http://127.0.0.1:4173/');await acceptDisclaimer(page);
  await page.getByText('Analysis ready',{exact:true}).waitFor({timeout:180000});
  const nav=name=>page.locator('aside').getByRole('button',{name,exact:true}).click();
  await nav('TOC curves');

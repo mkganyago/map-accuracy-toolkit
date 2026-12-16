@@ -92,7 +92,7 @@ The **TOC curves** page compares continuous indices against binary reference obs
 
 TOC software credit: Zhen Liu, [PyTOC: A Python library for generating Total Operating Characteristic (TOC) Curves](https://github.com/lazygis/pytoc), MIT licence. The online toolkit independently implements the calculations and acknowledges PyTOC as the original Python package.
 
-The online Beta displays a [development disclaimer and limitation of liability](docs/DISCLAIMER.md), including mandatory independent validation of outputs and a reservation of rights and liabilities that applicable law does not permit to be excluded. The canonical notice is `frontend/src/disclaimer.json`; `npm run build:pages --prefix frontend` synchronises the documentation and downloadable text.
+The online Beta requires explicit acceptance of a [development disclaimer and limitation of liability](docs/DISCLAIMER.md) in a first-use modal. Acceptance is retained in the current browser and renewed when the notice wording changes; if browser storage is blocked it applies only to the current visit. The complete notice is on **Disclaimer**, immediately after **References**, and is linked from the footer; it is not repeated across workspace pages. The notice includes including mandatory independent validation of outputs and a reservation of rights and liabilities that applicable law does not permit to be excluded. The canonical notice is `frontend/src/disclaimer.json`; `npm run build:pages --prefix frontend` synchronises the documentation and downloadable text.
 
 ### Raster + reference points (online Beta)
 
