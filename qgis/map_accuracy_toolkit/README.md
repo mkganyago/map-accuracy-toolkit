@@ -1,10 +1,10 @@
 # Map Accuracy Toolkit for QGIS 3.4
 
-Native companion with offline calculations and optional online basemaps to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). **Beta 0.1.5 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
+Native companion with offline calculations and optional online basemaps to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). **Beta 0.1.6 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
 
 ## Install
 
-1. Download `map_accuracy_toolkit-0.1.5-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
+1. Download `map_accuracy_toolkit-0.1.6-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Select that ZIP and install. Enable **Map Accuracy Toolkit** if needed.
 4. Use **Plugins → Map Accuracy Toolkit → Map Accuracy Toolkit**, or the toolbar layers icon.
@@ -96,3 +96,7 @@ On **Reference quality**, review independence, dates, class definitions, interpr
 ## Disclaimer acceptance — Beta 0.1.5
 
 Before first use, read the offline disclaimer and choose **I have read and accept**. Closing the pop-up leaves the toolkit unopened. Acceptance is saved in the current QGIS profile and requested again when the notice wording changes. If settings cannot be saved, acceptance lasts for the current plugin visit. The full notice is always available on the dedicated **Disclaimer** tab, immediately after **Tutorial & references**, with **Save disclaimer text…** for an offline copy. The plugin bundles the same canonical disclaimer as the online edition.
+
+## Small screens and display scaling — Beta 0.1.6
+
+The plugin opens within the available screen and can be resized or maximised. The complete workspace scrolls vertically and horizontally when needed, keeping controls at their natural size. Use the outer scrollbars to reach settings, tools and Run analysis. Tables, maps, figures and reference-quality panels retain their own scrolling. The compact **Tab** selector stays visible above the scrollable workspace and lists every tab; selecting one brings its controls into view. Keyboard focus also scrolls controls into view. Qt recalculates the workspace minimum size as fonts and display scaling change.

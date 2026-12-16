@@ -72,6 +72,47 @@ class QgisTests(unittest.TestCase):
         other,_,audit2=raster_records(mercator,'ref',self.raster)
         self.assertEqual(other['matrix'],data['matrix']);self.assertIn('3857',audit2['crs_transform'])
         self.assertEqual(self.points.featureCount(),5)
+    def test_scrollable_workspace_small_screens_and_fonts(self):
+        from qgis.PyQt.QtCore import QPoint
+        from qgis.PyQt.QtGui import QFont
+        iface=Iface();dialog=AccuracyDialog(iface);dialog.show()
+        def settle():
+            for _ in range(5):app.processEvents()
+        settle()
+        screen=app.desktop().availableGeometry(iface.window)
+        self.assertLessEqual(dialog.width(),screen.width());self.assertLessEqual(dialog.height(),screen.height())
+        self.assertEqual(dialog.tab_selector.count(),dialog.tabs.count())
+        for width,height in [(640,480),(480,360),(360,280)]:
+            dialog.resize(width,height);settle()
+            self.assertEqual((dialog.width(),dialog.height()),(width,height))
+            self.assertGreater(dialog.workspace_scroll.verticalScrollBar().maximum(),0)
+            self.assertGreater(dialog.workspace_scroll.horizontalScrollBar().maximum(),0)
+            top=dialog.tab_selector.mapTo(dialog,QPoint(0,0))
+            for index in range(dialog.tabs.count()):
+                dialog.tab_selector.setCurrentIndex(index);settle()
+                self.assertEqual(dialog.tabs.currentIndex(),index)
+                self.assertTrue(dialog.rect().contains(dialog.tab_selector.geometry()))
+            dialog.workspace_scroll.ensureWidgetVisible(dialog.run_button,0,0);settle()
+            position=dialog.run_button.mapTo(dialog.workspace_scroll.viewport(),QPoint(0,0))
+            self.assertTrue(dialog.workspace_scroll.viewport().rect().contains(position))
+            self.assertTrue(dialog.workspace_scroll.viewport().rect().contains(position+QPoint(dialog.run_button.width()-1,dialog.run_button.height()-1)))
+            self.assertEqual(dialog.tab_selector.mapTo(dialog,QPoint(0,0)),top)
+        # Larger fonts must expand the scrollable content, not the outer window.
+        font=QFont(dialog.font());font.setPointSize(20);dialog.setFont(font);dialog.resize(640,480);settle()
+        self.assertEqual((dialog.width(),dialog.height()),(640,480))
+        self.assertGreater(dialog.workspace.width(),dialog.workspace_scroll.viewport().width())
+        self.assertGreater(dialog.workspace.height(),dialog.workspace_scroll.viewport().height())
+        dialog.tab_selector.setCurrentIndex(0);settle()
+        folder=ROOT/'qgis/test-artifacts';folder.mkdir(exist_ok=True)
+        dialog.grab().save(str(folder/'qgis-small-screen-top.png'))
+        dialog.workspace_scroll.ensureWidgetVisible(dialog.run_button,0,0);settle()
+        dialog.grab().save(str(folder/'qgis-small-screen-bottom.png'))
+        dialog.run_button.click();wait_task(dialog)
+        self.assertAlmostEqual(dialog.result['overall']['Overall accuracy'],.925)
+        dialog.tabs.setCurrentIndex(dialog.tabs.count()-1);settle()
+        self.assertEqual(dialog.tab_selector.currentText(),'Disclaimer')
+        dialog.dispose();dialog.close();iface.window.close()
+
     def test_native_workspace_and_tasks(self):
         iface=Iface();dialog=AccuracyDialog(iface);dialog.show();app.processEvents()
         warnings=[]

@@ -10,7 +10,7 @@ from qgis.PyQt.QtCore import Qt, QUrl, QTimer
 from qgis.PyQt.QtGui import QDesktopServices, QPixmap, QIcon
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
     QDialogButtonBox, QDoubleSpinBox, QGridLayout, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
+    QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QLayout, QFrame, QSizePolicy,
     QSpinBox, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QTextBrowser,
     QVBoxLayout, QWidget, QProgressBar, QProgressDialog, QApplication, QInputDialog)
 from qgis.core import QgsApplication, QgsTask, QgsMapLayerProxyModel
@@ -54,7 +54,10 @@ class AccuracyDialog(QDialog):
         self.iface = iface
         self.setWindowTitle('Map Accuracy Toolkit — Beta by SYNTHIA (QGIS)')
         self.setWindowIcon(QIcon(str(ROOT/'icon.svg')))
-        self.resize(1180,900)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint)
+        self.setMinimumSize(320,240)
+        screen=QApplication.desktop().availableGeometry(iface.mainWindow())
+        self.resize(min(1180,int(screen.width()*.92)),min(900,int(screen.height()*.92)))
         self.setStyleSheet(STYLE)
         self._loading = False
         self._disposed = False
@@ -67,7 +70,20 @@ class AccuracyDialog(QDialog):
         self.plot_bytes = None
         self.comparison = None
         self.help_data = json.loads((ROOT/'metric_help.json').read_text())
-        layout = QVBoxLayout(self)
+        root_layout=QVBoxLayout(self)
+        navigation=QHBoxLayout();tab_label=QLabel('&Tab')
+        self.tab_selector=QComboBox();self.tab_selector.setAccessibleName('Workspace tab')
+        self.tab_selector.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
+        self.tab_selector.setMinimumWidth(0);tab_label.setBuddy(self.tab_selector)
+        navigation.addWidget(tab_label);navigation.addWidget(self.tab_selector,1);root_layout.addLayout(navigation)
+        self.workspace_scroll=QScrollArea();self.workspace_scroll.setWidgetResizable(True)
+        self.workspace_scroll.setFrameShape(QFrame.NoFrame)
+        self.workspace_scroll.setFocusPolicy(Qt.StrongFocus)
+        self.workspace_scroll.setAccessibleName('Scrollable toolkit workspace')
+        root_layout.addWidget(self.workspace_scroll,1)
+        self.workspace=QWidget();layout=QVBoxLayout(self.workspace)
+        # Let Qt recompute the natural minimum when fonts or display scaling change.
+        layout.setSizeConstraint(QLayout.SetMinimumSize)
         header=QHBoxLayout()
         self.brand_logo=QLabel(); self.brand_logo.setAccessibleName('Map Accuracy Toolkit by SYNTHIA')
         pixmap=QPixmap(str(ROOT/'branding'/BRAND['logoFile']))
@@ -96,7 +112,7 @@ class AccuracyDialog(QDialog):
         for index,(label,widget) in enumerate([('Purpose',self.mode),('Design',self.design),('Total area',self.area),('Units',self.units),('Intervals',self.reps)]):
             row,col=divmod(index,3);settings.addWidget(QLabel(label),row,col*2);settings.addWidget(widget,row,col*2+1)
         layout.addLayout(settings)
-        self.tabs = QTabWidget(); layout.addWidget(self.tabs,1)
+        self.tabs = QTabWidget(); self.tabs.setMinimumHeight(480); self.tabs.setUsesScrollButtons(True); layout.addWidget(self.tabs,1)
         self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._quality_tab(); self._map_tab(); self._help_tab(); self._disclaimer_tab()
         bottom = QHBoxLayout()
         self.status = QLabel('Load data and run analysis.'); self.status.setWordWrap(True)
@@ -107,7 +123,20 @@ class AccuracyDialog(QDialog):
         for widget in (self.mode,self.design,self.reps): widget.currentIndexChanged.connect(self.invalidate)
         self.mode.currentIndexChanged.connect(self._mode_changed)
         self.area.valueChanged.connect(self.invalidate); self.units.textChanged.connect(self.invalidate)
+        self.workspace_scroll.setWidget(self.workspace)
+        for i in range(self.tabs.count()):self.tab_selector.addItem(self.tabs.tabText(i).replace('&&','&'))
+        self.tab_selector.currentIndexChanged.connect(self.tabs.setCurrentIndex)
+        self.tabs.currentChanged.connect(self._workspace_tab_changed)
         self.load_data(copy.deepcopy(PRACTICE),[],{'operation':'Teaching example'})
+
+    def _workspace_tab_changed(self,index):
+        self.tab_selector.blockSignals(True);self.tab_selector.setCurrentIndex(index);self.tab_selector.blockSignals(False)
+        QTimer.singleShot(0,self._reveal_tab_controls)
+
+    def _reveal_tab_controls(self):
+        if self._disposed:return
+        self.workspace_scroll.horizontalScrollBar().setValue(0)
+        self.workspace_scroll.verticalScrollBar().setValue(self.tabs.y())
 
     def button(self, text, handler, row):
         widget = QPushButton(text.replace('ⓘ ','')); widget.clicked.connect(handler)

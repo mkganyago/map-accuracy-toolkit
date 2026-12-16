@@ -82,7 +82,7 @@ Install through **Plugins → Manage and Install Plugins → Install from ZIP** 
 
 Build with `python3 scripts/build_qgis_plugin.py`. The scientific engine and metric definitions are generated from the same sources used by the web app. Python 3.6 syntax, numerical parity, all 19 figure variants and ZIP structure are checked, with additional native tests in the official QGIS 3.4 image and a newer QGIS 3 runtime. Plugin code is GPL-3.0-or-later; the shared scientific source retains its original MIT notice.
 
-The web and native QGIS Beta editions share the approved logo, teal/terracotta identity and SYNTHIA contact address. The current rebranded plugin is `qgis/releases/map_accuracy_toolkit-0.1.5-beta.zip`; `map_accuracy_toolkit-latest.zip` is a stable download alias. Shared source branding assets are in `branding/`.
+The web and native QGIS Beta editions share the approved logo, teal/terracotta identity and SYNTHIA contact address. The current rebranded plugin is `qgis/releases/map_accuracy_toolkit-0.1.6-beta.zip`; `map_accuracy_toolkit-latest.zip` is a stable download alias. Shared source branding assets are in `branding/`.
 
 Accuracy profile includes an optional **Show 95% confidence intervals** checkbox in both editions. The plot overlays analytical user/producer intervals and bootstrap F1 intervals when bootstrap is enabled; undefined intervals are omitted. The former separate confidence-interval figure is no longer listed in the UI. The legacy `intervals` plot API remains available for older clients.
 
@@ -105,7 +105,10 @@ QGIS Beta 0.1.3 adds a native map-preview tab with Esri.WorldImagery, Google Hyb
 
 ### Katanino demo and numerical benchmarks — Web Beta 8 / QGIS Beta 0.1.4
 
-Both editions include **Load Katanino 2020 demo**, a reference-quality checklist, citation/licence attribution and descriptive safeguards for undocumented sampling. QGIS adds explicit class-code matching, complete raster population pixel counts and original-stratum estimation. See [the benchmark and release notes](docs/KATANINO_BENCHMARK.md) for reproducible counts, independent checks and the unsampled code-0 population warning. The installable plugin is [Beta 0.1.5](qgis/releases/map_accuracy_toolkit-0.1.5-beta.zip).
+Both editions include **Load Katanino 2020 demo**, a reference-quality checklist, citation/licence attribution and descriptive safeguards for undocumented sampling. QGIS adds explicit class-code matching, complete raster population pixel counts and original-stratum estimation. See [the benchmark and release notes](docs/KATANINO_BENCHMARK.md) for reproducible counts, independent checks and the unsampled code-0 population warning. The installable plugin is [Beta 0.1.6](qgis/releases/map_accuracy_toolkit-0.1.6-beta.zip).
 
 
 QGIS **Beta 0.1.5** adds the same disclaimer acceptance flow offline, with a dedicated Disclaimer tab after Tutorial & references and acceptance stored in the QGIS profile. The web sidebar scrolls vertically on short desktop screens and at enlarged zoom; phone navigation remains horizontally scrollable.
+
+
+QGIS **Beta 0.1.6** makes the full native workspace scrollable in both directions, fits the initial window to the available screen, and adds a persistent tab selector for small screens and larger display scaling.

@@ -53,6 +53,11 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: timeout 150s /usr/bin/python3 -u qgis/tests/test_qgis.py
+      - name: Test native UI at larger display scaling
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_SCALE_FACTOR: '1.75'
+        run: timeout 150s /usr/bin/python3 -u qgis/tests/test_qgis.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
