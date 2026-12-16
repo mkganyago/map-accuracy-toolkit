@@ -10,7 +10,7 @@ The bundle contains the original `KAT_2020.tif` and `KAT_validation_samples` Sha
 
 ## Load the demo
 
-Online: **Raster & points → Load Katanino 2020 demo → Extract pixel values at points → Populate current confusion matrix**. The field is `new_label`, with 1 = Forest and 2 = Non-forest. QGIS: **Data & matrix → Load Katanino 2020 demo** opens the original layers, samples them and runs the analysis.
+Online: **Classification Raster Analysis → Load Katanino 2020 demo → Extract pixel values at points → Populate current confusion matrix**. The field is `new_label`, with 1 = Forest and 2 = Non-forest. QGIS: **Data & matrix → Load Katanino 2020 demo** opens the original layers, samples them and runs the analysis.
 
 The sampling design, reference observation dates, interpretation unit and reference independence are not established by the repository metadata. Both editions default this demo to descriptive results without population sampling intervals. Reference labels are used as supplied, without claiming independent field verification.
 

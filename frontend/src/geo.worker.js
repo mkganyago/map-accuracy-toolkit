@@ -17,7 +17,7 @@ self.onmessage=async({data:{id,command,payload}})=>{try{await ready();let result
   else{next=await dataset(payload.file);if(next.kind!=='raster'){next.free();throw Error('The classified map must be a raster.');}remoteURL='';rasterName=payload.file.name;}
   raster?.free();raster=next;result={...rasterSummary(raster,rasterName),remoteURL};
  }
- else if(command==='status'){if(!raster)throw Error('Open a classified raster on Raster & points first.');result={...rasterSummary(raster,rasterName),remoteURL};}
+ else if(command==='status'){if(!raster)throw Error('Open a classified raster on Classification Raster Analysis first.');result={...rasterSummary(raster,rasterName),remoteURL};}
  else if(command==='vector'){const next=await dataset(payload.file);if(next.kind!=='vector'){next.free();throw Error('The reference file must contain point features.');}vector?.free();vector=next;vectorName=payload.file.name;result={name:vectorName,layers:vector.layerNames(),layer:layerInfo(0)};}
  else if(command==='layer')result=layerInfo(Number(payload.layer));
  else if(command==='preview'){if(!raster)throw Error('Open a raster first.');result=await previewRaster(raster,Number(payload.band)||1,!!payload.continuous,payload.window||null);}

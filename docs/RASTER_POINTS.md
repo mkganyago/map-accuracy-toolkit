@@ -1,6 +1,6 @@
 # Raster and reference points — online Beta
 
-Open **Raster & points** in the online app, or choose **Raster + reference points** from Data & matrix. The workflow runs in a dedicated Web Worker using [Terrio](https://terrio.dev/) ([opengeos/terrio](https://github.com/opengeos/terrio)), pinned to `terrio-js` 0.12.0. Local source files are read in browser memory. The worker and WASM are loaded only when a geospatial operation is requested. The QGIS plugin is unchanged.
+Open **Classification Raster Analysis** in the online app, or choose **Raster + reference points** from Data & matrix. The workflow runs in a dedicated Web Worker using [Terrio](https://terrio.dev/) ([opengeos/terrio](https://github.com/opengeos/terrio)), pinned to `terrio-js` 0.12.0. Local source files are read in browser memory. The worker and WASM are loaded only when a geospatial operation is requested. The QGIS plugin is unchanged.
 
 ## Processing
 
