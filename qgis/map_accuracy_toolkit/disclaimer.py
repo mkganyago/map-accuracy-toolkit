@@ -17,7 +17,7 @@ def plain_text():
 
 def notice_html():
     escape=html.escape
-    return '<style>body{font:14px sans-serif;color:#35271f}h3{color:#007b78}p{line-height:1.6}</style><p>'+escape(NOTICE['summary'])+'</p>'+''.join('<h3>'+escape(s['title'])+'</h3><p>'+escape(s['text'])+'</p>' for s in NOTICE['sections'])
+    return '<style>body{font:14px sans-serif;color:#35271f}h3{color:#007b78}p{margin-top:8px;margin-bottom:14px}</style><p>'+escape(NOTICE['summary'])+'</p>'+''.join('<h3>'+escape(s['title'])+'</h3><p>'+escape(s['text'])+'</p>' for s in NOTICE['sections'])
 
 class DisclaimerPage(QWidget):
     def __init__(self,parent=None):

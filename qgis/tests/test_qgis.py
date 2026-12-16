@@ -171,7 +171,15 @@ class QgisTests(unittest.TestCase):
         self.assertEqual(Path(target).read_text(),disclaimer.plain_text())
         folder=ROOT/'qgis/test-artifacts';folder.mkdir(exist_ok=True)
         dialog.show();dialog.tabs.setCurrentWidget(dialog.disclaimer_page);app.processEvents();dialog.grab().save(str(folder/'qgis-disclaimer-tab.png'))
-        popup=disclaimer.DisclaimerDialog(iface.window);popup.show();app.processEvents();popup.grab().save(str(folder/'qgis-disclaimer-popup.png'));popup.reject()
+        popup=disclaimer.DisclaimerDialog(iface.window);popup.show();app.processEvents()
+        # Qt rich text must lay out wrapped lines without overlap, on legacy Qt too.
+        for browser in [popup.page.browser,dialog.disclaimer_page.browser]:
+            block=browser.document().begin()
+            while block.isValid():
+                lines=block.layout()
+                for i in range(1,lines.lineCount()):self.assertGreaterEqual(lines.lineAt(i).y()-lines.lineAt(i-1).y(),8)
+                block=block.next()
+        popup.grab().save(str(folder/'qgis-disclaimer-popup.png'));popup.reject()
         dialog.dispose();dialog.close();iface.window.close()
 
     def test_plugin_requires_disclaimer_acceptance(self):
