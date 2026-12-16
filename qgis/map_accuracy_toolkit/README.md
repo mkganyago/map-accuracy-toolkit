@@ -1,10 +1,10 @@
 # Map Accuracy Toolkit for QGIS 3.4
 
-Native companion with offline calculations and optional online basemaps to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). **Beta 0.1.4 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
+Native companion with offline calculations and optional online basemaps to [Map Accuracy Toolkit](https://mkganyago.github.io/map-accuracy-toolkit/). **Beta 0.1.5 by SYNTHIA**. Contact: [spatial-analytics@synthia.co.za](mailto:spatial-analytics@synthia.co.za). Source is GPL-3.0-or-later; the shared scientific implementation retains its original MIT notice in COPYING-engine-MIT.
 
 ## Install
 
-1. Download `map_accuracy_toolkit-0.1.4-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
+1. Download `map_accuracy_toolkit-0.1.5-beta.zip` from this project's `qgis/releases` directory. Do not unpack it.
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Select that ZIP and install. Enable **Map Accuracy Toolkit** if needed.
 4. Use **Plugins → Map Accuracy Toolkit → Map Accuracy Toolkit**, or the toolbar layers icon.
@@ -78,7 +78,7 @@ Previewing does not populate the confusion matrix. To use the selected observati
 
 Native runtime screenshot: AcATaMa Tinigua teaching data, SMByC / IDEAM Colombia (GPL-3.0), using the offline native-grid option. The native tests reproduce 477 agreeing and 23 disagreeing observations.
 
-## Katanino benchmark and reference quality — Beta 0.1.4
+## Katanino benchmark and reference quality — Beta 0.1.5
 
 Choose **Load Katanino 2020 demo** on Data & matrix. The plugin opens the bundled classified GeoTIFF and original validation Shapefile, selects `new_label`, matches 1 to Forest and 2 to Non-forest, samples all 190 points and calculates descriptive statistics. Rows are map classes and columns reference classes: `[[88, 1], [18, 83]]`; OA = 171/190 = 90%. Reference sampling design, dates, interpretation unit and independence are not established by the repository metadata, so population intervals are suppressed. Review these limits on **Reference quality** before interpreting an assessment.
 
@@ -92,3 +92,7 @@ On **Reference quality**, review independence, dates, class definitions, interpr
 2. **Calculate raster population sizes** scans the whole full-resolution raster with GDAL windows, honours source/user NoData and masks, and counts valid integer class pixels. Cancellation leaves matrix weights unchanged. Choose **Keep counts only**, or explicitly apply counts to matrix weights after checking every positive-population class is represented. This does not change your declared sampling design.
 3. Katanino contains code 0 without a NoData declaration: 9,568,743 pixels, versus 9,067,876 Forest and 22,319,343 Non-forest pixels. Code 0 has no validation observations and is retained in population counts. Applying these three counts to the two-class benchmark is blocked. Define a justified target population/NoData mask yourself; the app does not assume that 0 means background.
 4. Current-map pixel counts are suitable weights only when those classes were the original sampling strata. For **Stratified by original observation field**, retain original stratum IDs in imported pairs/point fields and enter their full population sizes on Reference quality. The weighted joint table is `p_ij = sum_h (N_h / sum_h N_h) (n_hij / n_h)`. Every positive-population stratum must have observations. Optional bootstrap resampling stays within original strata, with optional spatial blocks, and supports up to 1,000 replicates. No finite-population correction is applied. TOC, location generation and PDF exports remain web-only.
+
+## Disclaimer acceptance — Beta 0.1.5
+
+Before first use, read the offline disclaimer and choose **I have read and accept**. Closing the pop-up leaves the toolkit unopened. Acceptance is saved in the current QGIS profile and requested again when the notice wording changes. If settings cannot be saved, acceptance lasts for the current plugin visit. The full notice is always available on the dedicated **Disclaimer** tab, immediately after **Tutorial & references**, with **Save disclaimer text…** for an offline copy. The plugin bundles the same canonical disclaimer as the online edition.

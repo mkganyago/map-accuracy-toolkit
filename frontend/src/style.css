@@ -61,3 +61,11 @@ button.metric-info-button:hover{background:#f0dfcc;color:#87351f}
 
 /* Keep longer assessment actions and file controls usable on narrow screens. */
 .content .panel{min-width:0;overflow-wrap:anywhere}.content .panel button{max-width:100%;white-space:normal}.content .panel input[type=file]{max-width:100%;width:100%}.content .panel .formgrid>*{min-width:0}.content .panel .formgrid select{max-width:100%}
+
+/* Keep every workspace item reachable at short viewport heights and high zoom. */
+.shell>aside{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bda28a #30251f;scrollbar-gutter:stable}
+.shell>aside>*{flex-shrink:0}
+.shell>aside>.nav{white-space:normal;overflow-wrap:anywhere}
+.shell>aside>.nav svg{flex-shrink:0}
+.shell>aside:focus-visible{outline:2px solid #00aaa5;outline-offset:-3px}
+@media(max-width:600px){.shell>aside{height:auto;max-height:100dvh;overflow-x:auto;overflow-y:hidden;scrollbar-gutter:auto;overscroll-behavior-x:contain}.shell>aside>.nav{white-space:nowrap}}

@@ -141,6 +141,7 @@ def build():
     sync_engine()
     sync_assessment()
     sync_help()
+    shutil.copyfile(ROOT/'frontend/src/disclaimer.json',PLUGIN/'disclaimer.json')
     shutil.copyfile(ROOT/'frontend/src/referenceQuality.json',PLUGIN/'reference_quality.json')
     shutil.copytree(ROOT/'examples/katanino',PLUGIN/'examples/katanino',dirs_exist_ok=True)
     for file in PLUGIN.rglob('*.py'):

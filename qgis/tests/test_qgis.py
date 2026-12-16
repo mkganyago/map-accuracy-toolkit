@@ -78,7 +78,7 @@ class QgisTests(unittest.TestCase):
         with patch('map_accuracy_toolkit.dialog.QMessageBox.warning',side_effect=lambda *args:warnings.append(str(args))):
             dialog.run_analysis();wait_task(dialog)
             self.assertAlmostEqual(dialog.result['overall']['Overall accuracy'],.925)
-            self.assertEqual(dialog.tabs.count(),8);self.assertGreater(dialog.results_table.rowCount(),10)
+            self.assertEqual(dialog.tabs.count(),9);self.assertGreater(dialog.results_table.rowCount(),10)
             self.assertFalse(dialog.brand_logo.pixmap().isNull())
             self.assertIn('Beta',dialog.release_label.text())
             self.assertIn('spatial-analytics@synthia.co.za',dialog.contact_label.text())
@@ -137,9 +137,59 @@ class QgisTests(unittest.TestCase):
         self.assertFalse(dialog.mode.isEnabled());dialog.cancel_task();wait_task(dialog)
         self.assertEqual(applied,[]);self.assertTrue(dialog.mode.isEnabled())
         dialog.dispose();dialog.close();iface.window.close()
+
+    def test_disclaimer_acceptance_and_tab(self):
+        import json
+        from qgis.PyQt.QtCore import QSettings,QTimer
+        from map_accuracy_toolkit import disclaimer
+        settings=QSettings(os.path.join(self.temp.name,'acceptance.ini'),QSettings.IniFormat)
+        settings.clear();gate=disclaimer.DisclaimerAcceptance(settings);iface=Iface()
+        def choose(acceptance,accept):
+            seen=[];timer=QTimer();timer.setSingleShot(True)
+            def finish():
+                popup=app.activeModalWidget();seen.append(popup)
+                if isinstance(popup,disclaimer.DisclaimerDialog):
+                    (popup.accept_button if accept else popup.close_button).click()
+            timer.timeout.connect(finish);timer.start(0)
+            try:result=acceptance.ensure(iface.window)
+            finally:timer.stop()
+            self.assertEqual(len(seen),1);return result
+        self.assertFalse(choose(gate,False));self.assertIsNone(settings.value(disclaimer.SETTINGS_KEY+'version'))
+        self.assertTrue(choose(gate,True));self.assertEqual(settings.value(disclaimer.SETTINGS_KEY+'version'),disclaimer.VERSION)
+        self.assertTrue(settings.value(disclaimer.SETTINGS_KEY+'acceptedAt'))
+        with patch('map_accuracy_toolkit.disclaimer.DisclaimerDialog.exec_',side_effect=AssertionError('Unexpected repeat popup')):
+            self.assertTrue(gate.ensure());self.assertTrue(disclaimer.DisclaimerAcceptance(QSettings(settings.fileName(),QSettings.IniFormat)).ensure())
+        with patch('map_accuracy_toolkit.disclaimer.VERSION','updated wording'):
+            self.assertTrue(choose(gate,True));self.assertEqual(settings.value(disclaimer.SETTINGS_KEY+'version'),'updated wording')
+        source=json.loads((ROOT/'frontend/src/disclaimer.json').read_text())
+        self.assertEqual(disclaimer.NOTICE,source)
+        dialog=AccuracyDialog(iface);self.assertEqual(dialog.tabs.tabText(dialog.tabs.count()-1),'Disclaimer')
+        content=dialog.disclaimer_page.browser.toPlainText()
+        for section in source['sections']:self.assertIn(section['title'],content);self.assertIn(section['text'],content)
+        target=os.path.join(self.temp.name,'disclaimer.txt')
+        with patch('map_accuracy_toolkit.disclaimer.QFileDialog.getSaveFileName',return_value=(target,'')):dialog.disclaimer_page.save_button.click()
+        self.assertEqual(Path(target).read_text(),disclaimer.plain_text())
+        folder=ROOT/'qgis/test-artifacts';folder.mkdir(exist_ok=True)
+        dialog.show();dialog.tabs.setCurrentWidget(dialog.disclaimer_page);app.processEvents();dialog.grab().save(str(folder/'qgis-disclaimer-tab.png'))
+        popup=disclaimer.DisclaimerDialog(iface.window);popup.show();app.processEvents();popup.grab().save(str(folder/'qgis-disclaimer-popup.png'));popup.reject()
+        dialog.dispose();dialog.close();iface.window.close()
+
+    def test_plugin_requires_disclaimer_acceptance(self):
+        from qgis.PyQt.QtCore import QSettings
+        from map_accuracy_toolkit.disclaimer import DisclaimerAcceptance
+        iface=Iface();plugin=MapAccuracyPlugin(iface);plugin.initGui()
+        plugin.acceptance=DisclaimerAcceptance(QSettings(os.path.join(self.temp.name,'gate.ini'),QSettings.IniFormat))
+        with patch('map_accuracy_toolkit.disclaimer.DisclaimerDialog.exec_',return_value=0):plugin.run()
+        self.assertIsNone(plugin.dialog)
+        with patch('map_accuracy_toolkit.disclaimer.DisclaimerDialog.exec_',return_value=1):plugin.run()
+        self.assertIsNotNone(plugin.dialog)
+        with patch('map_accuracy_toolkit.disclaimer.DisclaimerDialog.exec_',side_effect=AssertionError('Unexpected repeat popup')):plugin.run()
+        plugin.unload();iface.window.close()
+
     def test_plugin_lifecycle(self):
         iface=Iface();plugin=MapAccuracyPlugin(iface);plugin.initGui();self.assertEqual(len(iface.actions),1)
-        plugin.run();self.assertIsNotNone(plugin.dialog);plugin.unload();self.assertEqual(iface.actions,[]);iface.window.close()
+        with patch.object(plugin.acceptance,'ensure',return_value=True):plugin.run()
+        self.assertIsNotNone(plugin.dialog);plugin.unload();self.assertEqual(iface.actions,[]);iface.window.close()
     def test_basemap_preview_and_source_isolation(self):
         iface=Iface(); dialog=AccuracyDialog(iface)
         dialog.raster.setLayer(self.raster); dialog.points.setLayer(self.points); dialog.raster_ref.setField('ref')

@@ -22,6 +22,7 @@ from .layers import attribute_records, raster_records, raster_population
 from .class_matching import match_records, matched_population
 from .reference_quality import ReferenceQuality
 from .map_preview import MapPreview
+from .disclaimer import DisclaimerPage
 from .branding import BRAND, CONTACT, CONTACT_URL, RELEASE, VERSION
 
 ROOT = Path(__file__).resolve().parent
@@ -96,7 +97,7 @@ class AccuracyDialog(QDialog):
             row,col=divmod(index,3);settings.addWidget(QLabel(label),row,col*2);settings.addWidget(widget,row,col*2+1)
         layout.addLayout(settings)
         self.tabs = QTabWidget(); layout.addWidget(self.tabs,1)
-        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._quality_tab(); self._map_tab(); self._help_tab()
+        self._input_tab(); self._metrics_tab(); self._figures_tab(); self._planning_tab(); self._comparison_tab(); self._quality_tab(); self._map_tab(); self._help_tab(); self._disclaimer_tab()
         bottom = QHBoxLayout()
         self.status = QLabel('Load data and run analysis.'); self.status.setWordWrap(True)
         self.progress = QProgressBar(); self.progress.setRange(0,0); self.progress.setMaximumWidth(110); self.progress.hide()
@@ -233,6 +234,10 @@ class AccuracyDialog(QDialog):
         layout.addLayout(row)
         support=QLabel('Contact SYNTHIA: <a href="'+CONTACT_URL+'">'+CONTACT+'</a>');support.setOpenExternalLinks(True);layout.addWidget(support)
         self.tabs.addTab(page,'Tutorial && references')
+
+    def _disclaimer_tab(self):
+        self.disclaimer_page=DisclaimerPage(self)
+        self.tabs.addTab(self.disclaimer_page,'Disclaimer')
 
     def _quality_tab(self):
         self.reference_quality=ReferenceQuality(self.invalidate,self)

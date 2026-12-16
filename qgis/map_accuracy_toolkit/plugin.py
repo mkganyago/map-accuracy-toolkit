@@ -3,12 +3,14 @@ import os
 from qgis.PyQt.QtCore import QUrl
 from qgis.PyQt.QtGui import QIcon, QDesktopServices
 from qgis.PyQt.QtWidgets import QAction, QMessageBox
+from .disclaimer import DisclaimerAcceptance
 
 class MapAccuracyPlugin:
     def __init__(self, iface):
         self.iface = iface
         self.dialog = None
         self.action = None
+        self.acceptance = DisclaimerAcceptance()
 
     def initGui(self):
         self.action = QAction(QIcon(os.path.join(os.path.dirname(__file__), 'icon.svg')), 'Map Accuracy Toolkit — Beta by SYNTHIA', self.iface.mainWindow())
@@ -17,6 +19,7 @@ class MapAccuracyPlugin:
         self.iface.addToolBarIcon(self.action)
 
     def run(self):
+        if not self.acceptance.ensure(self.iface.mainWindow()): return
         try:
             import importlib, re
             for name, minimum in [('numpy',(1,17)),('scipy',(1,3)),('matplotlib',(3,1))]:
